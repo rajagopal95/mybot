@@ -1,0 +1,27 @@
+<!--
+  Smooth follow with reversing + collision detection.
+  No BackUp / no Wait-hold. On FollowPath fail (progress / collision ahead):
+  clear local costmap and REPLAN, then resume follow.
+  allow_reversing handles goals behind the robot; collision abort must not
+  reverse-recover — only clear+replan.
+  New RViz goal interrupts via GoalUpdated.
+-->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="999999" name="NavigateUntilGoalReplaced">
+      <Sequence name="PlanOnceThenFollow">
+        <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+        <GoalUpdatedController>
+          <RecoveryNode number_of_retries="999999" name="KeepFollowing">
+            <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker"/>
+            <Sequence name="ClearAndReplan">
+              <ClearEntireCostmap name="ClearLocal" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            </Sequence>
+          </RecoveryNode>
+        </GoalUpdatedController>
+      </Sequence>
+      <GoalUpdated/>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

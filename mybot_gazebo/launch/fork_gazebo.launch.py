@@ -133,24 +133,33 @@ def generate_launch_description():
         ],
     )
 
-    spawn_robot = Node(
-        package="gazebo_ros",
-        executable="spawn_entity.py",
-        name="spawn_fork_robot",
-        output="screen",
-        arguments=[
-            "-entity",
-            "fork_robot",
-            "-topic",
-            "robot_description",
-            "-x",
-            LaunchConfiguration("x_pose"),
-            "-y",
-            LaunchConfiguration("y_pose"),
-            "-z",
-            "0.05",
-            "-Y",
-            LaunchConfiguration("yaw_pose"),
+    # Delay spawn until warehouse Collada collision spaces finish loading.
+    # Spawning ray sensors (lidar/ultrasonics) too early segfaults ODE
+    # (RaySensor::UpdateRays / dSpaceCollide2) → gzserver dies → no /clock,
+    # no odom/map TF → RViz "No tf" / empty Fixed Frame.
+    spawn_robot = TimerAction(
+        period=6.0,
+        actions=[
+            Node(
+                package="gazebo_ros",
+                executable="spawn_entity.py",
+                name="spawn_fork_robot",
+                output="screen",
+                arguments=[
+                    "-entity",
+                    "fork_robot",
+                    "-topic",
+                    "robot_description",
+                    "-x",
+                    LaunchConfiguration("x_pose"),
+                    "-y",
+                    LaunchConfiguration("y_pose"),
+                    "-z",
+                    "0.05",
+                    "-Y",
+                    LaunchConfiguration("yaw_pose"),
+                ],
+            )
         ],
     )
 
@@ -158,7 +167,7 @@ def generate_launch_description():
     # Start the controllers after Gazebo + ros2_control are ready. If the
     # spawners report "controller_manager not available", raise these periods.
     spawn_joint_state_broadcaster = TimerAction(
-        period=8.0,
+        period=14.0,
         actions=[
             Node(
                 package="controller_manager",
@@ -175,7 +184,7 @@ def generate_launch_description():
     )
 
     spawn_diff_drive = TimerAction(
-        period=10.0,
+        period=16.0,
         actions=[
             Node(
                 package="controller_manager",
@@ -192,7 +201,7 @@ def generate_launch_description():
     )
 
     spawn_fork_controller = TimerAction(
-        period=12.0,
+        period=18.0,
         actions=[
             Node(
                 package="controller_manager",
@@ -208,10 +217,17 @@ def generate_launch_description():
         ],
     )
 
-    # Ultrasonic safety guard. The ultrasonic_guard executable must be
-    # installed by the mybot_gazebo package (see setup.py/CMake install rules).
-    # Nav2 publishes to /cmd_vel_raw; the guard limits velocity and publishes
-    # the result to /cmd_vel for the drive controller.
+    # Rewrite Gazebo FLT_MAX clears to +Inf so Nav2 RangeSensorLayer accepts them.
+    ultrasonic_range_fixer = Node(
+        package="mybot_gazebo",
+        executable="ultrasonic_range_fixer",
+        name="ultrasonic_range_fixer",
+        output="screen",
+        parameters=[{"use_sim_time": True}],
+    )
+
+    # Nav2 velocity_smoother publishes /cmd_vel. Guard republishes to
+    # /cmd_vel_safe; remapping below makes the diff-drive use that topic.
     ultrasonic_guard = Node(
         package="mybot_gazebo",
         executable="ultrasonic_guard",
@@ -219,17 +235,20 @@ def generate_launch_description():
         output="screen",
         parameters=[{
             "use_sim_time": True,
-            "input_topic": "/cmd_vel_raw",
-            "output_topic": "/cmd_vel",
-            "front_stop": 0.25,
-            "front_slow": 0.60,
-            "rear_stop": 0.30,
-            "rear_slow": 0.70,
-            "side_stop": 0.05,
+            "input_topic": "/cmd_vel",
+            "output_topic": "/cmd_vel_safe",
+            "front_stop": 0.14,
+            "front_slow": 0.40,
+            "rear_stop": 0.14,
+            "rear_slow": 0.40,
+            "side_stop": 0.08,
             "stale_after": 0.5,
-            # False is convenient in simulation if sensor topics start late.
-            # Set true on hardware to stop when sensor data becomes stale.
             "stop_on_stale": False,
+            "min_scale": 0.08,
+            "pivot_assist": True,
+            "pivot_w_min": 0.05,
+            "pivot_v_eps": 0.02,
+            "pivot_creep": 0.0,
         }],
     )
 
@@ -265,5 +284,6 @@ def generate_launch_description():
         spawn_diff_drive,
         spawn_fork_controller,
         scan_filter,
+        ultrasonic_range_fixer,
         ultrasonic_guard,
     ])

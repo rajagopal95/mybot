@@ -31,7 +31,8 @@ install(DIRECTORY
 )
 
 install(PROGRAMS
-  scripts/auto_initial_pose.py
+  scripts/publish_initial_pose.py
+  scripts/narrow_clearance_diag.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

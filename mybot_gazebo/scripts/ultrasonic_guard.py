@@ -1,27 +1,15 @@
 #!/usr/bin/env python3
-"""Ultrasonic guard for the forklift AMR (works in sim and on hardware).
+"""Ultrasonic guard + sharp pivot assist for the forklift AMR.
 
-Sits between Nav2 and the diff-drive controller:
-
-    Nav2  ->  /cmd_vel_raw  ->  [ultrasonic_guard]  ->  /cmd_vel  ->  diff_drive_controller
+Pipeline:
+    Nav2 (/cmd_vel) -> ultrasonic_guard -> /cmd_vel_safe -> diff_drive
 
 Behaviour
-  * Driving forward  -> watches the two front sensors.
-  * Driving backward -> watches the two rear (fork side) sensors.
-  * Velocity is scaled linearly from 100 % at *_slow down to 0 % at *_stop.
-    Linear and angular are scaled together, so the arc is preserved.
-  * Side sensors: if either reads below side_stop while moving, steering is
-    frozen and speed is capped at 30 % (creep straight out, no turning into the wall).
-  * Pure in-place rotation (v = 0) is NOT guarded: the fork tips sweep far outside
-    where the sensors look.
-
-Hardware notes
-  * The ESP32 should publish +inf (not 0) on a missed echo.
-  * Readings below the sensor's min_range are treated as "obstacle very close".
-  * Set stop_on_stale:=true on the real robot so a dead sensor stops the robot.
-
-Run:
-    python3 ultrasonic_guard.py --ros-args -p input_topic:=/cmd_vel_raw -p output_topic:=/cmd_vel
+  * Pure rotate-to-heading (v≈0, w≠0) keeps yaw free (optional creep, never
+    reverse). In-place spin stalls on this base without assist.
+  * Driving forward/backward is scaled by front/rear ultrasonics.
+  * Scale floors at min_scale — never hard-zero mid-path.
+  * Side proximity slows linear only; yaw stays free.
 """
 import math
 
@@ -44,18 +32,25 @@ class UltrasonicGuard(Node):
         defaults = {
             'input_topic': '/cmd_vel_raw',
             'output_topic': '/cmd_vel',
-            'front_stop': 0.25,
-            'front_slow': 0.60,
-            'rear_stop': 0.30,
-            'rear_slow': 0.70,
-            'side_stop': 0.05,
+            'front_stop': 0.14,
+            'front_slow': 0.40,
+            'rear_stop': 0.14,
+            'rear_slow': 0.40,
+            'side_stop': 0.08,
             'stale_after': 0.5,
             'stop_on_stale': False,
+            # Never hard-zero linear (mid-path freeze feel).
+            'min_scale': 0.08,
+            'pivot_assist': True,
+            'pivot_w_min': 0.05,
+            'pivot_v_eps': 0.02,
+            # 0: never inject reverse creep.
+            'pivot_creep': 0.0,
         }
         for key, value in defaults.items():
             self.declare_parameter(key, value)
 
-        self.ranges = {}  # sensor name -> (range_m, rclpy Time)
+        self.ranges = {}
         for names in GROUPS.values():
             for name in names:
                 self.create_subscription(
@@ -66,7 +61,8 @@ class UltrasonicGuard(Node):
         self.pub = self.create_publisher(Twist, self.p('output_topic'), 10)
         self.create_subscription(Twist, self.p('input_topic'), self.on_cmd, 10)
         self.get_logger().info(
-            f"guarding {self.p('input_topic')} -> {self.p('output_topic')}")
+            f"guarding {self.p('input_topic')} -> {self.p('output_topic')} "
+            f"(pivot_assist={'on' if self.p('pivot_assist') else 'off'})")
 
     def p(self, key):
         return self.get_parameter(key).value
@@ -76,9 +72,9 @@ class UltrasonicGuard(Node):
         if math.isnan(r):
             return
         if r < msg.min_range:
-            r = msg.min_range          # too close to measure -> treat as blocked
+            r = msg.min_range
         elif math.isinf(r) or r >= msg.max_range:
-            r = math.inf               # nothing in range
+            r = math.inf
         self.ranges[name] = (r, self.get_clock().now())
 
     def group_min(self, group):
@@ -95,33 +91,50 @@ class UltrasonicGuard(Node):
         return best, stale
 
     @staticmethod
-    def scale(r, stop, slow):
+    def scale(r, stop, slow, min_scale):
         if r <= stop:
-            return 0.0
-        if r >= slow:
-            return 1.0
-        return (r - stop) / (slow - stop)
+            value = 0.0
+        elif r >= slow:
+            value = 1.0
+        else:
+            value = (r - stop) / (slow - stop)
+        return max(min_scale, value)
 
     def on_cmd(self, cmd):
         v = cmd.linear.x
+        w = cmd.angular.z
+        pivoting = False
+        min_scale = self.p('min_scale')
+
+        if (self.p('pivot_assist') and
+                abs(v) <= self.p('pivot_v_eps') and
+                abs(w) >= self.p('pivot_w_min')):
+            pivoting = True
+            # Never inject reverse — yaw-only pivot.
+            v = self.p('pivot_creep')
+
         k = 1.0
-        angular_locked = False
         reason = ''
 
         if v != 0.0:
             group = 'front' if v > 0.0 else 'rear'
             r, stale = self.group_min(group)
-            k = self.scale(r, self.p(group + '_stop'), self.p(group + '_slow'))
+            k = self.scale(
+                r, self.p(group + '_stop'), self.p(group + '_slow'), min_scale)
             reason = f'{group} {r:.2f} m'
             if stale and self.p('stop_on_stale'):
-                k = 0.0
+                k = min_scale
                 reason = f'{group} sensor data stale'
 
-            side, _ = self.group_min('side')
-            if side <= self.p('side_stop'):
-                angular_locked = True
-                k = min(k, 0.3)
-                reason = f'side {side:.2f} m'
+            # Side proximity: slow linear only; never lock yaw while driving.
+            if not pivoting:
+                side, _ = self.group_min('side')
+                if side <= self.p('side_stop'):
+                    k = min(k, max(0.3, min_scale))
+                    reason = f'side {side:.2f} m'
+            else:
+                k = 1.0
+                v = 0.0
 
         out = Twist()
         out.linear.x = v * k
@@ -129,12 +142,18 @@ class UltrasonicGuard(Node):
         out.linear.z = cmd.linear.z
         out.angular.x = cmd.angular.x
         out.angular.y = cmd.angular.y
-        if angular_locked:
-            out.angular.z = 0.0
-        else:
-            out.angular.z = cmd.angular.z * (k if v != 0.0 else 1.0)
+        # Keep yaw free while driving; only scale linear for side proximity.
+        out.angular.z = w
 
-        if k < 1.0 or angular_locked:
+        if pivoting:
+            self.get_logger().info(
+                f'sharp pivot assist: v={out.linear.x:.3f} w={out.angular.z:.3f}',
+                throttle_duration_sec=2.0)
+        if not pivoting and k <= min_scale + 1e-6 and abs(cmd.linear.x) > 1e-4:
+            self.get_logger().warn(
+                f'near object, creeping ({reason}), scale={k:.2f}',
+                throttle_duration_sec=2.0)
+        elif k < 1.0:
             self.get_logger().warn(
                 f'limiting motion ({reason}), scale={k:.2f}',
                 throttle_duration_sec=2.0)

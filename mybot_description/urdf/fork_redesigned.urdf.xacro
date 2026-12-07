@@ -1368,7 +1368,8 @@
     <parameters>$(find mybot_gazebo)/config/fork_controllers.yaml</parameters>
     <ros>
       <remapping>diff_drive_controller/odom:=/odom</remapping>
-      <remapping>diff_drive_controller/cmd_vel_unstamped:=/cmd_vel</remapping>
+      <!-- Guard sits between Nav2 (/cmd_vel) and the wheels (/cmd_vel_safe). -->
+      <remapping>diff_drive_controller/cmd_vel_unstamped:=/cmd_vel_safe</remapping>
     </ros>
   </plugin>
 </gazebo>
@@ -1398,20 +1399,22 @@
   <maxVel>1.0</maxVel>
 </gazebo>
 
+<!-- Casters are fixed (no swivel). Near-zero friction so in-place
+     rotate-to-heading can yaw; otherwise scrubbing stalls centre-align. -->
 <gazebo reference="left_caster_link_1">
-  <mu1>0.05</mu1>
-  <mu2>0.05</mu2>
-  <kp>1000000.0</kp>
-  <kd>10.0</kd>
+  <mu1>0.01</mu1>
+  <mu2>0.01</mu2>
+  <kp>500000.0</kp>
+  <kd>1.0</kd>
   <minDepth>0.001</minDepth>
   <maxVel>1.0</maxVel>
 </gazebo>
 
 <gazebo reference="right_caster_link_1">
-  <mu1>0.05</mu1>
-  <mu2>0.05</mu2>
-  <kp>1000000.0</kp>
-  <kd>10.0</kd>
+  <mu1>0.01</mu1>
+  <mu2>0.01</mu2>
+  <kp>500000.0</kp>
+  <kd>1.0</kd>
   <minDepth>0.001</minDepth>
   <maxVel>1.0</maxVel>
 </gazebo>
@@ -1420,8 +1423,8 @@
 <gazebo reference="laser_link">
   <sensor name="lidar_sensor" type="ray">
     <always_on>true</always_on>
-    <visualize>true</visualize>
-    <update_rate>30</update_rate>
+    <visualize>false</visualize>
+    <update_rate>15</update_rate>
     <ray>
       <scan>
         <horizontal>
@@ -1501,26 +1504,21 @@
     <sensor name="${name}_sensor" type="ray">
       <always_on>true</always_on>
       <visualize>false</visualize>
-      <update_rate>10</update_rate>
+      <update_rate>5</update_rate>
       <ray>
+        <!-- Single-beam only: multi-sample + vertical rays have segfaulted
+             Gazebo Classic ODE (dSpaceCollide2) on this warehouse mesh. -->
         <scan>
           <horizontal>
-            <samples>5</samples>
-            <resolution>1</resolution>
-            <min_angle>-0.13</min_angle>
-            <max_angle>0.13</max_angle>
-          </horizontal>
-          <vertical>
             <samples>1</samples>
             <resolution>1</resolution>
             <min_angle>0.0</min_angle>
             <max_angle>0.0</max_angle>
-          </vertical>
+          </horizontal>
         </scan>
         <range>
-          <!-- Detect objects down to 4 cm from an ultrasonic transducer. -->
-          <min>0.04</min>
-          <max>4.0</max>
+          <min>0.02</min>
+          <max>2.0</max>
           <resolution>0.01</resolution>
         </range>
         <noise>
@@ -1531,7 +1529,9 @@
       </ray>
       <plugin name="${name}_plugin" filename="libgazebo_ros_ray_sensor.so">
         <ros>
-          <remapping>~/out:=/${name}</remapping>
+          <!-- *_raw is rewritten to +Inf by ultrasonic_range_fixer (Gazebo
+               publishes FLT_MAX on a clear reading, which Nav2 drops). -->
+          <remapping>~/out:=/${name}_raw</remapping>
         </ros>
         <output_type>sensor_msgs/Range</output_type>
         <radiation_type>ultrasound</radiation_type>
@@ -1541,11 +1541,16 @@
   </gazebo>
 </xacro:macro>
 
+<!-- Gazebo Classic ODE segfaults (RaySensor/dSpaceCollide2) when these short
+     ray sensors start against the warehouse mesh / robot collada. Keep the
+     macro above for a later GPU/ray fix; lidar-only is stable and restores TF. -->
+<!--
 <xacro:ultrasonic_sensor name="ultrasonic_front_left" parent="ultrasonic_front_left_1" xyz="0.459204 -0.450875 -0.828529" yaw="-1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_front_right" parent="ultrasonic_front_right_1" xyz="0.534704 -0.450875 -0.828529" yaw="-1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_rear_left" parent="ultrasonic_rear_left_1" xyz="0.415954 0.771874 -0.735779" yaw="1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_rear_right" parent="ultrasonic_rear_right_1" xyz="0.475954 0.771874 -0.735779" yaw="1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_side_left" parent="ultrasonic_side_left_1" xyz="-0.028052 -0.459881 -0.482779" yaw="0.000000"/>
 <xacro:ultrasonic_sensor name="ultrasonic_side_right" parent="ultrasonic_side_right_1" xyz="-0.461948 -0.454881 -0.470529" yaw="-3.141593"/>
+-->
 
 </robot>
