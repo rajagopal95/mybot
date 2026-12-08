@@ -1,6 +1,6 @@
 <?xml version="1.0" ?>
 <robot name="fork_redesigned" xmlns:xacro="http://www.ros.org/wiki/xacro">
-  <xacro:arg name="use_camera" default="false" />
+  <xacro:arg name="use_camera" default="true" />
 
 <material name="silver">
   <color rgba="0.700 0.700 0.700 1.000"/>
@@ -1122,6 +1122,29 @@
   <child link="Webcam_1"/>
 </joint>
 
+<!-- Camera sensor frame, mounted on the Webcam_1 mesh.
+     xyz: centred on the webcam (x), just outside its front face (y),
+     at mid height (z). yaw +90 deg points camera +X out of the rear. -->
+<link name="camera_link">
+  <inertial>
+    <mass value="0.001"/>
+    <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+  </inertial>
+</link>
+<joint name="camera_mount_joint" type="fixed">
+  <parent link="Webcam_1"/>
+  <child link="camera_link"/>
+  <origin xyz="0 0.022 0.015" rpy="0 0 1.570796"/>
+</joint>
+
+<!-- ROS optical convention (Z forward, X right, Y down) for image consumers -->
+<link name="camera_optical_frame"/>
+<joint name="camera_optical_joint" type="fixed">
+  <parent link="camera_link"/>
+  <child link="camera_optical_frame"/>
+  <origin xyz="0 0 0" rpy="-1.570796 0 -1.570796"/>
+</joint>
+
 <joint name="Rigid_93" type="fixed">
   <origin xyz="-0.2 -0.003 0.037" rpy="0 0 0"/>
   <parent link="front_bottom_slot_link_1"/>
@@ -1455,6 +1478,37 @@
   </sensor>
 </gazebo>
 
+<!-- ===== RGB camera at Webcam_1 -> /camera/image_raw ===== -->
+<xacro:if value="$(arg use_camera)">
+  <gazebo reference="camera_link">
+    <sensor name="webcam_sensor" type="camera">
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <update_rate>15</update_rate>
+      <camera>
+        <horizontal_fov>1.0471975512</horizontal_fov>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.05</near>
+          <far>20.0</far>
+        </clip>
+      </camera>
+      <plugin name="webcam_plugin" filename="libgazebo_ros_camera.so">
+        <ros>
+          <remapping>image_raw:=/camera/image_raw</remapping>
+          <remapping>camera_info:=/camera/camera_info</remapping>
+        </ros>
+        <camera_name>camera</camera_name>
+        <frame_name>camera_optical_frame</frame_name>
+      </plugin>
+    </sensor>
+  </gazebo>
+</xacro:if>
+
 <!-- ===== IMU -> /imu ===== -->
 <gazebo reference="imu_link">
   <sensor name="imu_sensor" type="imu">
@@ -1529,8 +1583,8 @@
       </ray>
       <plugin name="${name}_plugin" filename="libgazebo_ros_ray_sensor.so">
         <ros>
-          <!-- *_raw is rewritten to +Inf by ultrasonic_range_fixer (Gazebo
-               publishes FLT_MAX on a clear reading, which Nav2 drops). -->
+          <!-- *_raw is rewritten to max_range by ultrasonic_range_fixer:
+               Gazebo publishes FLT_MAX on a clear reading, which Nav2 drops. -->
           <remapping>~/out:=/${name}_raw</remapping>
         </ros>
         <output_type>sensor_msgs/Range</output_type>
@@ -1543,14 +1597,14 @@
 
 <!-- Gazebo Classic ODE segfaults (RaySensor/dSpaceCollide2) when these short
      ray sensors start against the warehouse mesh / robot collada. Keep the
-     macro above for a later GPU/ray fix; lidar-only is stable and restores TF. -->
-<!--
+     macro above for a later simulator replacement; lidar-only is stable. -->
+
 <xacro:ultrasonic_sensor name="ultrasonic_front_left" parent="ultrasonic_front_left_1" xyz="0.459204 -0.450875 -0.828529" yaw="-1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_front_right" parent="ultrasonic_front_right_1" xyz="0.534704 -0.450875 -0.828529" yaw="-1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_rear_left" parent="ultrasonic_rear_left_1" xyz="0.415954 0.771874 -0.735779" yaw="1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_rear_right" parent="ultrasonic_rear_right_1" xyz="0.475954 0.771874 -0.735779" yaw="1.570796"/>
 <xacro:ultrasonic_sensor name="ultrasonic_side_left" parent="ultrasonic_side_left_1" xyz="-0.028052 -0.459881 -0.482779" yaw="0.000000"/>
 <xacro:ultrasonic_sensor name="ultrasonic_side_right" parent="ultrasonic_side_right_1" xyz="-0.461948 -0.454881 -0.470529" yaw="-3.141593"/>
--->
+
 
 </robot>
