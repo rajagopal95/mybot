@@ -206,7 +206,8 @@ class NarrowClearanceDiag(Node):
     def _apply_centering_live(self) -> None:
         """Soft centering: raise cost_travel, keep inflation low so ~0.85 m aisles stay open."""
         self.get_logger().info('Applying live narrow-aisle centering params...')
-        fp = '[[0.12, 0.34], [0.12, -0.34], [-0.90, -0.34], [-0.90, 0.34]]'
+        # Exact drive-wheel outer width: 0.5776 m track + 0.040 m wheel width.
+        fp = '[[0.12, 0.3088], [0.12, -0.3088], [-0.90, -0.3088], [-0.90, 0.3088]]'
         self._set_params('/planner_server', doubles={'GridBased.cost_travel_multiplier': 4.0})
         for node in ('/local_costmap/local_costmap', '/global_costmap/global_costmap'):
             self._set_params(
@@ -395,7 +396,7 @@ def main() -> None:
     parser.add_argument(
         '--apply-centering',
         action='store_true',
-        help='Live-set footprint 0.34, cost_travel=4.0, inflation=0.10 for aisle centering',
+        help='Live-set wheel-to-wheel footprint (half-width 0.3088 m), cost_travel=4.0, inflation=0.10 for aisle centering',
     )
     args, ros_args = parser.parse_known_args()
 

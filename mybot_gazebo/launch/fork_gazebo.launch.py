@@ -83,8 +83,11 @@ def generate_launch_description():
 
     declare_use_camera = DeclareLaunchArgument(
         "use_camera",
-        default_value="false",
-        description="Compatibility argument; fork model has no camera.",
+        default_value="true",
+        description=(
+            "Enable the RGB camera on the fork-bottom crossbar. Set false "
+            "for lower-overhead headless navigation."
+        ),
     )
 
     # Expand the xacro selected by xacro_name.
@@ -217,7 +220,7 @@ def generate_launch_description():
         ],
     )
 
-    # Rewrite Gazebo FLT_MAX clears to +Inf so Nav2 RangeSensorLayer accepts them.
+    # Rewrite Gazebo FLT_MAX clears to max_range so Nav2 RangeSensorLayer accepts them.
     ultrasonic_range_fixer = Node(
         package="mybot_gazebo",
         executable="ultrasonic_range_fixer",
