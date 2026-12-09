@@ -717,7 +717,7 @@ Visualization Manager:
         Value: /global_costmap/published_footprint
       Value: true
     - Class: rviz_default_plugins/Camera
-      Enabled: true
+      Enabled: false
       Far Plane Distance: 100
       Image Rendering: background and overlay
       Name: Camera
