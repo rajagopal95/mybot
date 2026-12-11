@@ -1,43 +1,48 @@
-# 🤖 MyBot — ROS2 SLAM Comparative Study & Navigation Stack
+# 🚜 Forklift AMR — ROS 2 SLAM & Nav2 Navigation Stack
 
-A ROS2 workspace for autonomous mobile robot (AMR) simulation, mapping, localization, and navigation — built around a **comparative SLAM study** (SLAM Toolbox vs Cartographer) with a full Nav2 navigation pipeline. It also includes a **forklift AMR** model with its own Gazebo launch file, warehouse worlds, and a Nav2 parameter set tuned for its long, narrow footprint.
+A ROS 2 workspace for **forklift AMR simulation, mapping, localization, and autonomous navigation**. It supports a comparative 2D SLAM study using **SLAM Toolbox** and **Cartographer**, together with a Nav2 navigation pipeline tuned for the forklift's long footprint and narrow warehouse aisles. The navigation stack uses Smac 2D planning, Regulated Pure Pursuit (RPP), EKF-fused odometry, LiDAR, and ultrasonic obstacle sensing.
 
-The workspace is developed and tested using **ROS2 Humble on Ubuntu 22.04**.
+The workspace is developed and tested using **ROS 2 Humble on Ubuntu 22.04**.
+
+The repository and ROS package names still use the `mybot` prefix for compatibility; the supported robot described and launched by this README is the forklift AMR.
+
+> **Single supported robot model:** the forklift AMR. The `mapping.sh` and `start.sh` scripts launch this model directly; there is no robot-selection argument or menu. ROS package and workspace names retain the existing `mybot_*` / `mybot_ws` naming.
 
 ---
 
 # 📌 Overview
 
-`mybot_ws` simulates differential-drive robots in Gazebo and supports two interchangeable SLAM backends, letting you map the same environment multiple ways and compare results before moving into autonomous navigation with Nav2.
+`mybot_ws` simulates a differential-drive forklift in Gazebo and supports two interchangeable SLAM backends. You can map an environment with either backend, save the occupancy grid, then use that map for autonomous navigation with Nav2.
 
 The workspace contains:
 
-- Robot descriptions (URDF/Xacro): `mybot` and a forklift AMR
+- Forklift AMR robot description (URDF/Xacro) and STL meshes
 - Gazebo simulation worlds (hospital, room, warehouse) and AWS warehouse models
 - Two SLAM backends (SLAM Toolbox, Cartographer)
 - Nav2-based navigation with EKF-fused odometry
-- Footprint-aware planning (Smac Hybrid-A*) and MPPI control for the forklift
+- Smac 2D global planning and Regulated Pure Pursuit path following with reversing, tuned for the forklift; MPPI and DWB are configured as alternate controller plugins
+- A custom behavior tree: follow with RPP; on failure, clear the local costmap and replan. MPPI and DWB are configured as alternate controllers but are not called by the active behavior tree
 - Interactive map-saving script
-- Shell scripts for one-command mapping, navigation, verification, and cleanup (`mapping.sh` and `start.sh` support both `mybot` and `forklift`)
+- Shell scripts for one-command mapping, navigation, verification, and cleanup (`mapping.sh` and `start.sh` are forklift-only)
 
 ---
 
 # 🚀 Features
 
-- 🤖 Autonomous Mobile Robot (AMR) simulation, including a forklift model
+- 🚜 Forklift AMR simulation with a rectangular wheel-to-fork footprint
 - 🗺️ Multiple SLAM algorithms — SLAM Toolbox, Cartographer
-- 🚀 ROS2 Nav2 navigation stack (Smac Hybrid-A* + MPPI, with ThetaStar / NavFn / DWB fallbacks)
-- 🚜 Polygonal forklift footprint with reverse-capable planning for tight aisles
+- 🚀 ROS 2 Nav2 navigation stack (Smac 2D planner, RPP primary controller, MPPI and DWB alternate plugins)
+- 🔁 Reverse-capable path following: goals behind the robot are driven in reverse instead of spinning, which suits narrow aisles
+- 🌲 Custom behavior tree: RPP path following, then local costmap clearing and replanning on failure; no automatic MPPI / DWB fallback
 - 📡 Ultrasonic range layer in the local costmap for obstacles below the lidar plane
 - 🚧 Optional keepout zones to block specific narrow gaps
 - 📍 Localization with initial pose estimation
 - 🌍 Gazebo simulation with selectable worlds (hospital, room, small warehouse)
 - 📊 RViz visualization
 - 💾 Interactive map-saving script
-- 📄 Log generation
+- 📄 Log generation, with one log file per node
 - 🛠️ One-command mapping / navigation / verify / kill scripts
 - 🩺 AMCL localization debug script (`debug_amcl.sh`)
-- 🔀 Robot selection from the scripts: mybot by default, forklift with the `forklift` argument
 
 ---
 
@@ -50,8 +55,8 @@ The workspace contains:
 | Programming | Python |
 | SLAM | slam_toolbox, Cartographer |
 | Navigation | ROS2 Navigation Stack (Nav2) |
-| Global planner | Smac Hybrid-A* (primary), Theta*, NavFn |
-| Local controller | MPPI (primary), DWB (fallback) |
+| Global planner | Smac 2D (`SmacPlanner2D`, id `GridBased`) |
+| Local controller | Regulated Pure Pursuit (primary, id `FollowPath`); MPPI and DWB are configured alternates, not selected by the active behavior tree |
 | Sensor Fusion | robot_localization (EKF) |
 | Visualization | RViz2 |
 | Simulation | Gazebo Classic |
@@ -65,18 +70,19 @@ The workspace contains:
 mybot_ws/
 └── src/
     └── mybot/
-        ├── mybot_description/        # Robot models
-        │   ├── meshes/               # STL meshes (forklift)
+        ├── mybot_description/        # Forklift AMR description and meshes
+        │   ├── meshes/               # STL meshes
         │   └── urdf/
-        │       ├── mybot.urdf.xacro
-        │       └── fork_redesigned_urdf.xacro
+        │       ├── fork_redesigned.urdf.xacro
+        │       ├── fork_redesigned_ultrasonic.urdf.xacro
+        │       ├── fork_redesigned_ultrasonic_sensor.urdf.xacro
+        │       └── fork_robot.urdf.xacro
         ├── mybot_gazebo/             # Gazebo worlds, models, launch, controllers
         │   ├── config/
         │   │   ├── controllers.yaml
         │   │   ├── fork_controllers.yaml
         │   │   └── fork_scan_filter.yaml
         │   ├── launch/
-        │   │   ├── gazebo.launch.py
         │   │   └── fork_gazebo.launch.py
         │   ├── models/               # AWS RoboMaker warehouse models
         │   ├── scripts/
@@ -85,7 +91,9 @@ mybot_ws/
         │       ├── room.world
         │       ├── small_warehouse.world
         │       └── no_roof_small_warehouse.world
-        ├── mybot_navigation/         # Nav2 launch, params, EKF, RViz config
+        ├── mybot_navigation/         # Nav2 launch, params, EKF, behavior tree, RViz config
+        │   ├── behavior_trees/
+        │   │   └── navigate_static_replan_w_recovery.xml
         │   ├── config/
         │   │   ├── ekf.yaml
         │   │   └── nav2_params.yaml
@@ -111,6 +119,7 @@ mybot_ws/
         ├── logs/
         ├── mapping.sh
         ├── start.sh
+        ├── split_node_logs.py
         ├── verify.sh
         ├── debug_amcl.sh
         ├── kill.sh
@@ -144,7 +153,9 @@ ros-humble-cartographer-ros \
 ros-humble-navigation2 \
 ros-humble-nav2-bringup \
 ros-humble-nav2-smac-planner \
+ros-humble-nav2-regulated-pure-pursuit-controller \
 ros-humble-nav2-mppi-controller \
+ros-humble-nav2-dwb-controller \
 ros-humble-robot-localization \
 ros-humble-teleop-twist-keyboard \
 ros-humble-rviz2
@@ -175,7 +186,7 @@ git clone https://github.com/rajagopal95/mybot.git
 cd ~/mybot_ws
 ```
 
-The `mybot` at the end of the clone command places the repo in `~/mybot_ws/src/mybot`, which matches the project structure above.
+The repository is cloned into `~/mybot_ws/src/mybot`. The ROS package names (`mybot_description`, `mybot_gazebo`, `mybot_navigation`, and `mybot_slam`) are retained even though the supported robot model is the forklift AMR.
 
 ---
 
@@ -192,7 +203,19 @@ For every new terminal:
 source ~/mybot_ws/install/setup.bash
 ```
 
-If you do not build with `--symlink-install`, rebuild after every edit. Gazebo and the launch files read the installed copy, not the files in `src`.
+If you do not build with `--symlink-install`, rebuild after every edit. Gazebo and the launch files read the installed copy, not the files in `src`. This includes `nav2_params.yaml` and the behavior tree XML: if a change has no effect, the launch is reading an old copy from `install/`.
+
+## ROS 2 environment
+
+Use the same DDS settings in every terminal, for example in `~/.bashrc`:
+
+```bash
+source /opt/ros/humble/setup.bash
+export ROS_DOMAIN_ID=43
+export ROS_LOCALHOST_ONLY=1    # 1 = this PC only, 0 = allow other machines
+```
+
+`ROS_LOCALHOST_ONLY` accepts only `0` or `1`. A terminal on a different `ROS_DOMAIN_ID` sees none of the running nodes, so `ros2 topic list` looks empty and `view_frames` shows a partial tree.
 
 ---
 
@@ -217,24 +240,20 @@ It checks the ROS 2 Humble environment, required and forklift packages, Gazebo, 
 ## 2. Mapping — `mapping.sh`
 
 ```bash
-bash mapping.sh forklift    # forklift AMR
+bash mapping.sh
 ```
 
-### Choosing the robot
-
-By default, `mapping.sh` uses the **mybot** URDF (`mybot.urdf.xacro`). Pass `forklift` as an argument to use the forklift URDF (`fork_redesigned_urdf.xacro`) instead. The SLAM backend menu below appears in both cases.
+The script always launches the forklift through `fork_gazebo.launch.py`; it has no robot argument or robot-selection menu. The launch file defaults to `fork_redesigned.urdf.xacro` in `mybot_description/urdf` and `no_roof_small_warehouse.world`. Mapping opens the forklift RViz config (`fork_mapping.rviz`: frames, robot model, `/scan` and `/map`); the SLAM launches use `use_rviz:=false` so only one RViz instance opens.
 
 You'll be prompted to choose a SLAM backend:
 
 ```text
-====================================
-        SELECT SLAM METHOD
-====================================
+Select mapping method:
 
-1. SLAM Toolbox
-2. Cartographer
+1) SLAM Toolbox
+2) Cartographer
 
-Enter your choice:
+Enter your choice [1-2]:
 ```
 
 | Choice | Backend | Notes |
@@ -242,7 +261,7 @@ Enter your choice:
 | `1` | **SLAM Toolbox** | Lightweight 2D lidar SLAM, good default |
 | `2` | **Cartographer** | Pose-graph SLAM, strong loop closure on larger maps |
 
-Each choice launches Gazebo, the robot model, the selected SLAM package, and RViz. Drive the robot around until the environment is fully mapped.
+Each choice launches Gazebo, the robot model, the selected SLAM package, RViz, and a teleop terminal. Drive the robot around until the environment is fully mapped.
 
 ### Save the map
 
@@ -255,27 +274,26 @@ Enter map name:
 warehouse
 ```
 
-Saved to `mybot_slam/maps/hospital.pgm` and `hospital.yaml`.
+Saved to `mybot_slam/maps/warehouse.pgm` and `warehouse.yaml`.
 
 ## 3. Navigation — `start.sh`
 
-Select the robot model and saved map when starting navigation:
+Start navigation with an optional saved map:
 
 ```bash
-bash start.sh forklift warehouse
+bash start.sh warehouse          # maps/warehouse.yaml
+bash start.sh /tmp/test.yaml     # full path
+bash start.sh                    # lists maps and asks; Enter = default map
 ```
 
-The command arguments are:
+The only argument is the map: a name from `mybot_slam/maps` (with or without `.yaml`) or a full path. The map is checked before anything is killed or launched, so a wrong name just prints the list of available maps. `bash start.sh -h` shows the usage.
 
-- `forklift` — selects the forklift AMR model.
-- `warehouse` — selects the saved warehouse map (`warehouse.yaml` and `warehouse.pgm`).
+Old commands such as `bash start.sh forklift warehouse` no longer work: `forklift` is now read as the map name and gives "Map not found".
 
-For the standard MyBot in the hospital environment, use `bash start.sh mybot hospital`.
-
-Launches Gazebo, robot_state_publisher, localization, Nav2, and RViz using the selected robot model and saved map. Use a map made with the same world and robot you navigate with. For example, map the warehouse with `bash mapping.sh forklift`, save it as `warehouse`, and then run `bash start.sh forklift warehouse`.
+The script cleans up old processes with `kill.sh`, starts Gazebo with the forklift launch file, waits 10 seconds, then starts Nav2 with the selected map. With no map argument, `navigation.launch.py` uses its default map (`hospital.yaml`). Note that `fork_gazebo.launch.py` defaults to `no_roof_small_warehouse.world`, so the default map and default world may not correspond. Pass a map explicitly that was generated in the world you are launching. Use a map made with the same world and robot you navigate with. For example, map the warehouse with `bash mapping.sh`, save it as `warehouse`, and then run `bash start.sh warehouse`.
 
 **In RViz:**
-1. Click **2D Pose Estimate** → click + drag on the robot's actual position/heading.
+1. The launch file publishes an initial pose automatically by default (`auto_initial_pose:=true`, x=0, y=0, yaw=0). Use **2D Pose Estimate** → click + drag on the robot's actual position/heading when the default pose is not correct.
 2. Click **Nav2 Goal** → click + drag on the target position/heading.
 
 If the robot does not localize (no `map → odom` transform, or the pose does not update), run the AMCL checks:
@@ -290,7 +308,7 @@ bash debug_amcl.sh
 bash kill.sh
 ```
 
-Terminates all ROS2, Gazebo, and related processes. Run this between runs (e.g. switching from SLAM Toolbox to Cartographer, or from mybot to forklift) to avoid leftover nodes or port conflicts.
+Terminates all ROS2, Gazebo, and related processes. Run this between runs (e.g. switching from SLAM Toolbox to Cartographer) to avoid leftover nodes or port conflicts. `mapping.sh` and `start.sh` call it automatically at startup, so it must stay in the same folder as them.
 
 ---
 
@@ -299,37 +317,20 @@ Terminates all ROS2, Gazebo, and related processes. Run this between runs (e.g. 
 Run these commands from `~/mybot_ws/src/mybot` after sourcing `~/mybot_ws/install/setup.bash` as shown in the Quick Start Tutorial.
 
 ```bash
-# Terminal 1 — MyBot hospital workflow
 bash verify.sh                 # sanity check
 
-bash mapping.sh                # mybot: choose 1 / 2
-# ... drive robot around, then Ctrl+C when mapping done ...
-ros2 run mybot_slam save_map.py
-# Enter map name: hospital
-
-sudo sh kill.sh                   # clean up before navigation
-
-# In RViz: 2D Pose Estimate -> Nav2 Goal
-# If localization fails, run in another terminal: bash debug_amcl.sh
-
-sudo sh kill.sh               # clean up when finished
-```
-
-### Forklift variant
-
-```bash
-# Forklift warehouse workflow
-bash mapping.sh forklift       # forklift URDF: choose 1 / 2
+bash mapping.sh                # choose 1 / 2
 # ... drive robot around, then Ctrl+C when mapping done ...
 ros2 run mybot_slam save_map.py
 # Enter map name: warehouse
 
-bash kill.sh
+bash kill.sh                   # clean up before navigation
 
-bash start.sh forklift warehouse  # navigation with the forklift and warehouse map
+bash start.sh warehouse        # navigation with the forklift and warehouse map
 # In RViz: 2D Pose Estimate -> Nav2 Goal
+# If localization fails, run in another terminal: bash debug_amcl.sh
 
-bash kill.sh
+bash kill.sh                   # clean up when finished
 ```
 
 ---
@@ -339,9 +340,9 @@ bash kill.sh
 There are two ways to run the forklift:
 
 - `fork_gazebo.launch.py` — simulation and teleop only (described below).
-- `bash mapping.sh forklift` / `bash start.sh forklift warehouse` — the full SLAM and Nav2 workflows with the forklift URDF and selected warehouse map.
+- `bash mapping.sh` / `bash start.sh warehouse` — the full SLAM and Nav2 workflows with the forklift URDF and the selected map.
 
-The forklift AMR has its own Gazebo launch file, `fork_gazebo.launch.py`. It starts Gazebo with the chosen world, publishes the robot description, spawns the robot as `fork_robot`, starts the `/scan` laser filter, and spawns `joint_state_broadcaster` and `diff_drive_controller` after a short delay.
+The forklift AMR has its own Gazebo launch file, `fork_gazebo.launch.py`. It starts Gazebo with the chosen world, publishes the robot description, spawns the robot as `fork_robot`, starts the `/scan` laser filter, and spawns `joint_state_broadcaster` and `diff_drive_controller` after a short delay. The scripts start it with its default arguments.
 
 ```bash
 cd ~/mybot_ws
@@ -353,21 +354,21 @@ ros2 launch mybot_gazebo fork_gazebo.launch.py
 
 | Argument | Default | Description |
 |---|---|---|
-| `world_name` | `hospital.world` | Any file in `mybot_gazebo/worlds` |
-| `xacro_name` | `fork_redesigned_urdf.xacro` | Any robot xacro in `mybot_description/urdf` |
+| `world_name` | `no_roof_small_warehouse.world` | Any file in `mybot_gazebo/worlds` |
+| `xacro_name` | `fork_redesigned.urdf.xacro` | Any robot xacro in `mybot_description/urdf` |
 | `x_pose` | `0.0` | Spawn x position (m) |
 | `y_pose` | `0.0` | Spawn y position (m) |
 | `yaw_pose` | `0.0` | Spawn heading (rad) |
-| `use_camera` | `false` | Compatibility argument; the forklift has no camera |
+| `use_camera` | `true` | Enables the RGB camera on the fork-bottom crossbar; set `false` for lower-overhead headless navigation |
 
 ## Worlds
 
 | World | Notes |
 |---|---|
-| `hospital.world` | Default world; matches the saved `hospital` map |
+| `no_roof_small_warehouse.world` | Default world; AWS RoboMaker small warehouse without the roof (better view in `gzclient`) |
+| `small_warehouse.world` | Same AWS RoboMaker warehouse with roof |
+| `hospital.world` | Hospital environment |
 | `room.world` | Simple room |
-| `small_warehouse.world` | AWS RoboMaker small warehouse with roof |
-| `no_roof_small_warehouse.world` | Same warehouse without the roof (better view in `gzclient`) |
 
 Example — forklift in the roofless warehouse, with a custom spawn pose:
 
@@ -377,7 +378,7 @@ ros2 launch mybot_gazebo fork_gazebo.launch.py \
   x_pose:=<x> y_pose:=<y> yaw_pose:=<yaw>
 ```
 
-If the robot spawns inside a shelf, choose a different `x_pose` / `y_pose` until it sits in an aisle. The saved `hospital` map only fits the hospital world, so map the warehouse again with `mapping.sh forklift` before using Nav2 there.
+If the robot spawns inside a shelf, choose a different `x_pose` / `y_pose` until it sits in an aisle. Use a map created from the same world before running Nav2. The repository includes several saved maps, but map names alone do not guarantee that the map matches the world currently selected in Gazebo.
 
 ## Drive it
 
@@ -387,42 +388,100 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 
 ## Notes
 
-- The launch file sets `GAZEBO_MODEL_PATH` and `GAZEBO_RESOURCE_PATH` itself, so no manual `export` is needed.
+- The launch file sets `GAZEBO_MODEL_PATH` and `GAZEBO_RESOURCE_PATH` itself, so no manual `export` is needed. Use `fork_gazebo.launch.py` for the supported forklift simulation. The separate `gazebo.launch.py` file still points to the removed `mybot.urdf.xacro`; do not use it unless that launch file is updated or removed.
 - Warehouse model files must use `model://<name>/...` mesh paths. A `file://models/...` path will not resolve and the mesh will not load.
 - Meshes are loaded from `mybot_description/meshes` through `package://mybot_description/meshes`.
-- The lift joint is passive in the current xacro; it holds position but is not actuated yet.
+- The selected xacro controls whether the RGB camera is included (`use_camera:=true` by default); set `use_camera:=false` for a lower-overhead headless run.
+- The fork position controller is launched by `fork_gazebo.launch.py`; verify the matching xacro and controller configuration when testing lift actuation.
 
 ---
 
 # 🧭 Forklift Nav2 Tuning
 
-The forklift uses its own parameter set in `mybot_navigation/config/nav2_params.yaml`, tuned for warehouse aisles of 0.9 m to 1.2 m.
+The forklift uses its own parameter set in `mybot_navigation/config/nav2_params.yaml`, tuned for warehouse aisles of 0.85 m to 1.2 m.
 
 | Item | Setting |
 |---|---|
-| Footprint | Polygon matching the chassis and tapered forks: about 0.76 m wide, 0.97 m long (x from +0.05 to −0.92 m from `base_footprint`) |
-| Footprint padding | `0.01` m per side in both costmaps |
-| Global planner | `GridBased` = `SmacPlannerHybrid`, Reeds-Shepp motion model (can reverse), footprint-aware. `ThetaStar` and `NavFn` remain as fallbacks |
-| Local controller | `FollowPath` = MPPI (DiffDrive model). `DWB` is the fallback |
-| Velocity limits | Forward 0.35 m/s, reverse 0.20 m/s, rotation 0.60 rad/s |
-| Local costmap | 4 m x 4 m rolling window, 0.05 m resolution, voxel layer + ultrasonic range layer + inflation |
-| Global costmap | Static + obstacle + inflation layers (ultrasonics are local-only) |
-| Odometry | `/odometry/filtered` everywhere (EKF-fused) |
-| Scan topic | `/scan_filtered` for AMCL, costmaps |
+| Footprint | `[[0.12, 0.3088], [0.12, -0.3088], [-0.90, -0.3088], [-0.90, 0.3088]]` — approximately 0.62 m wide and 1.02 m long; the half-width matches the outside edge of the drive wheels |
+| Footprint padding | `0.0` in both costmaps |
+| Global planner | `GridBased` = `SmacPlanner2D`; Smac 2D uses a 2D grid motion model with axis/45° path segments and mild in-planner smoothing. `cost_travel_multiplier: 4.0` biases the path toward aisle centres |
+| Primary local controller | `FollowPath` = Regulated Pure Pursuit (RPP), with reversing enabled and rotate-to-heading disabled |
+| RPP | `desired_linear_vel: 0.18`, lookahead `0.40 m` (range `0.25–0.65 m`), collision checking enabled with a `0.30 s` time horizon, and cost-regulated speed reduction |
+| MPPI alternate | DiffDrive model, `vx_max: 0.28`, `vx_min: -0.10`, `wz_max: 0.50`, `batch_size: 400`, `time_steps: 30`; configured in Nav2 but not selected by the active behavior tree |
+| DWB alternate | Configured as another controller plugin; not selected by the active behavior tree |
+| Controller rate | `10 Hz` |
+| Velocity smoother | `max_velocity: [0.28, 0.0, 0.80]`, `min_velocity: [-0.12, 0.0, -0.80]`, `OPEN_LOOP` feedback |
+| Progress checker | `PoseProgressChecker`: `0.015 m` movement **or** `0.20 rad` angular movement counts as progress; `movement_time_allowance: 180.0 s` |
+| Goal checker | `xy_goal_tolerance: 0.35 m`, `yaw_goal_tolerance: 3.14 rad` (final heading is effectively unrestricted) |
+| Local costmap | `4 m × 4 m` rolling window, `0.05 m` resolution, voxel + ultrasonic range + inflation layers; `inflation_radius: 0.14 m`, `cost_scaling_factor: 3.0` |
+| Global costmap | Static map + LiDAR obstacle + inflation layers; ultrasonics are local-costmap only; inflation values match the local costmap |
+| Odometry | `/odometry/filtered` (EKF-fused), including the controller server and velocity smoother |
+| Scan topic | `/scan_filtered` for AMCL and both costmaps |
+| AMCL | Odometry alphas `0.2`, `z_hit: 0.7`, `z_rand: 0.2`, `recovery_alpha_fast: 0.0` |
+
+## Behavior tree
+
+The active navigation tree is `navigate_static_replan_w_recovery.xml`. The launch file rewrites the `__MYBOT_BT_XML__` placeholder in `nav2_params.yaml` with the installed path to this XML. Its recovery strategy is deliberately simple: follow the planned path with RPP; if following fails, clear the local costmap and compute a new path. It does **not** call MPPI or DWB, and it does not use `BackUp`, `Spin`, or `Wait` recovery actions.
+
+1. Compute a path once with `GridBased` (Smac 2D).
+2. Follow the path with RPP (`controller_id="FollowPath"`).
+3. If `FollowPath` fails, clear the local costmap and replan with `GridBased`, then resume following.
+4. A new goal interrupts the current sequence through `GoalUpdatedController` / `GoalUpdated`.
+
+```xml
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="999999" name="NavigateUntilGoalReplaced">
+      <Sequence name="PlanOnceThenFollow">
+        <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+        <GoalUpdatedController>
+          <RecoveryNode number_of_retries="999999" name="KeepFollowing">
+            <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker"/>
+            <Sequence name="ClearAndReplan">
+              <ClearEntireCostmap name="ClearLocal" service_name="local_costmap/clear_entirely_local_costmap"/>
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+            </Sequence>
+          </RecoveryNode>
+        </GoalUpdatedController>
+      </Sequence>
+      <GoalUpdated/>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
+```
+
+Notes:
+
+- MPPI and DWB are available in `controller_server` as alternate plugins, but the active XML does not select them. To use either one, change the `controller_id` in the tree or add an explicit fallback branch.
+- The large retry counts keep the navigation tree running until a new goal is received; they are not a substitute for checking repeated controller failures.
+- Edit the source XML and rebuild (or use `--symlink-install`) so the launch file loads the updated file from the package share directory.
+
+## Reversing and rotation
+
+The forklift reverses toward goals behind it instead of spinning, because a spin about the axle sweeps the 0.90 m rear and does not fit in a 0.85–1.2 m aisle. Three settings must agree:
+
+```yaml
+FollowPath:
+  use_rotate_to_heading: false
+  allow_reversing: true
+
+velocity_smoother:
+  min_velocity: [-0.12, 0.0, -0.80]   # a 0.0 here clamps every reverse command to zero
+```
+
+`allow_reversing` and `use_rotate_to_heading` are mutually exclusive in RPP on Humble. To get an in-place rotation toward a goal behind the robot instead (for open floor only), set `use_rotate_to_heading: true` and `allow_reversing: false`. A spin is `linear.x = 0` with `angular.z != 0`, which makes one wheel go forward and the other backward.
+
+MPPI has a negative `vx_min` configured so it can reverse when explicitly selected. DWB currently has `min_vel_x: 0.0`, and neither alternate controller is selected by the active tree.
 
 ## Inflation and footprint checking
 
-MPPI and Smac use the full polygon footprint, not a circle. For this to run efficiently, the inflation radius must be at least half the footprint's largest dimension. With a 0.97 m long footprint, use an `inflation_radius` of about 0.55 m. Keep these values identical in three places:
+The inflation is deliberately small so 0.85 m aisles stay open for the 0.62 m wide footprint: `inflation_radius: 0.14` and `cost_scaling_factor: 3.0` in both costmaps. The radius must be at least the inscribed radius of the footprint. Together with `cost_travel_multiplier: 4.0` in Smac, the path stays near the aisle center.
 
-- `local_costmap` → `inflation_layer`
-- `global_costmap` → `inflation_layer`
-- MPPI `ObstaclesCritic` (`inflation_radius` and `cost_scaling_factor`)
+MPPI's `ObstaclesCritic` uses its own `inflation_radius: 0.10` and `cost_scaling_factor: 2.5`. If MPPI logs "Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking" when MPPI is explicitly selected, raise the inflation radius in the costmaps and in the critic together. Collision checking then falls back to a much slower path and the controller misses its rate.
 
-If the controller logs "Inflation layer either not found or inflation is not set sufficiently for optimized non-circular collision checking", the radius is too small. Collision checking then falls back to a much slower path and the controller misses its 20 Hz rate.
+## Narrow gaps and keepout zones (optional)
 
-## Narrow gaps and keepout zones
-
-The planner only treats a gap as blocked if the footprint would touch inscribed or lethal cells. A gap wider than the footprint plus padding (for example 0.87 m against a 0.78 m padded footprint) is therefore planned through, whatever the inflation cost. Two ways to prevent that:
+Keepout filters are not enabled in the current parameter file. The planner only treats a gap as blocked if the footprint would touch inscribed or lethal cells. A gap wider than the footprint plus padding is therefore planned through, whatever the inflation cost. Two ways to prevent that:
 
 1. **Keepout zone (recommended for a specific gap).** Paint the gap black on a copy of the map image, save it as a mask yaml, and enable the Nav2 keepout filter. Other aisles keep working.
 
@@ -440,26 +499,87 @@ The planner only treats a gap as blocked if the footprint would touch inscribed 
    # to a lifecycle manager with autostart: true
    ```
 
-2. **Larger footprint padding.** Raising `footprint_padding` makes every gap narrower than the padded width unusable. At the default 0.01 m, padding of about 0.10 m is needed to block a 0.87 m gap, and that would also block real 0.9 m aisles.
+2. **Larger footprint padding.** Raising `footprint_padding` makes every gap narrower than the padded width unusable, which can also block real aisles.
 
 Leave a margin of about 0.3 m around the gap entrance in the keepout mask so the robot stops before its nose reaches the inflation zone.
 
 ---
 
-# 🩺 Troubleshooting Navigation
+# 🩺 Troubleshooting
+
+## No `map` or `odom` frame
+
+Run `ros2 run tf2_tools view_frames` and open the result.
+
+- **Only static frames, with `base_footprint` as the root:** every edge comes from `default_authority` at 10000 Hz (static TF), there is no `odom → base_footprint`, and the wheel links are missing. That means no `/joint_states` and no odometry TF, so Gazebo is not running properly, the robot did not spawn, or the controllers did not start. `map → odom` is published by AMCL or SLAM, and both need `odom → base_footprint` and `/scan` first.
+- Check each step in order:
+
+  ```bash
+  ros2 topic echo /clock --once
+  ros2 topic hz /joint_states
+  ros2 topic hz /scan
+  ros2 run tf2_ros tf2_echo odom base_footprint
+  ps aux | grep -E "gzserver|gzclient"
+  grep -inE "error|died|failed|spawn" logs/logN/gazebo.log | head -30
+  ```
+
+  Look for `process has died`, a failed spawn, or a plugin or controller that did not load (`diff_drive_controller`, `joint_state_broadcaster`).
+- **`odom` exists but `map` does not (navigation):** check `ros2 lifecycle get /map_server` and `/amcl` (both must be `active`) and inspect `navigation.log`. The map comes from the `map:=` argument in `start.sh`, because `yaml_filename` is empty in the params. `navigation.launch.py` enables automatic initial-pose publication by default (`auto_initial_pose:=true`, with the default pose at x=0, y=0, yaw=0); use RViz **2D Pose Estimate** if that pose is not correct, or pass the appropriate `initial_pose_x`, `initial_pose_y`, and `initial_pose_yaw` launch arguments. 
+- `start.sh` waits only 10 seconds between Gazebo and Nav2. On a slow machine, raise the `sleep 10` so the robot has spawned before Nav2 starts.
+
+## Fast DDS shared-memory warning
+
+```text
+[RTPS_TRANSPORT_SHM Error] Failed init_port fastrtps_port7425: open_and_lock_file failed
+```
+
+This is a stale lock file in `/dev/shm`, usually left by a ROS process that was force-killed. DDS falls back to UDP, so it is normally harmless. To clear it, stop all ROS processes first, then:
+
+```bash
+rm -f /dev/shm/fastrtps* /dev/shm/sem.fastrtps*
+ros2 daemon stop && ros2 daemon start
+```
+
+If the warning keeps returning, disable the shared-memory transport with a Fast DDS profile that allows UDP only, and point `FASTRTPS_DEFAULT_PROFILES_FILE` at it in every terminal. Also check `echo $ROS_DOMAIN_ID` in the terminal you debug from (see **ROS 2 environment** above).
+
+## Robot rotates around one wheel or does not align after a turn
+
+First find out whether Nav2 or the simulation is at fault. While the robot rotates:
+
+```bash
+ros2 topic echo /cmd_vel --field linear.x --once
+ros2 topic echo /cmd_vel --field angular.z --once
+```
+
+- `linear.x` about `0.0` with a non-zero `angular.z` (for example `0.6` = `rotate_to_heading_angular_vel`) is a clean in-place spin. Nav2 is fine and the problem is in Gazebo.
+- A non-zero `linear.x` during the turn means the controller is arcing the robot.
+
+To test the simulation without Nav2:
+
+```bash
+ros2 topic pub -r 10 /cmd_vel geometry_msgs/msg/Twist "{angular: {z: 0.5}}"
+ros2 topic echo /joint_states --field velocity
+```
+
+- Both wheel joint velocities equal in size and opposite in sign, but the robot swings wide: a caster or fork wheel is dragging. Lower its `mu1`/`mu2` to about 0.01–0.1, and keep the drive wheels at about 1.0 or higher.
+- One joint velocity near zero: the diff-drive plugin is not driving that wheel. Check the joint names, axis direction, and `max_wheel_torque`.
+- Both wheels move but the robot yaws less than the odometry says: wheel slip, or a wrong `wheel_separation` (should be 0.5776) or `wheel_diameter`. Also check joint damping and friction for left/right asymmetry in the URDF.
+
+Wrong odometry makes RPP stop rotating early and also pulls AMCL into the wrong aisle.
 
 ## Robot sits still and the goal keeps being re-sent
 
 Typical controller log:
 
 ```text
-[WARN]  Control loop missed its desired rate of 20.0000Hz   (repeated)
+[WARN]  Control loop missed its desired rate of 10.0000Hz   (repeated)
 [ERROR] Failed to make progress
 [WARN]  [follow_path] [ActionServer] Aborting handle.
 ```
 
-- **"Control loop missed its desired rate"**: MPPI is too slow. Check the inflation radius (see above), then reduce `batch_size` or `time_steps`, and check CPU use with `top`, since Gazebo and Nav2 compete for CPU.
-- **"Failed to make progress"** comes from `progress_checker`. With `movement_time_allowance: 15.0` it fires every 15 s while the robot is not moving. It is a symptom of the stall, not the cause.
+- **"Control loop missed its desired rate"**: the controller is too slow. Check CPU use with `top`, since Gazebo and Nav2 compete for CPU. For MPPI, check the inflation radius (see above), then reduce `batch_size` or `time_steps`.
+- **"Failed to make progress"** comes from `progress_checker`. With `movement_time_allowance: 180.0` it reports a failure after 180 s without sufficient XY or yaw movement. It is a symptom of the stall, not the cause. The active BT then clears the local costmap and replans; it does not switch to MPPI automatically.
+- **A goal behind the robot does nothing**: the reversing settings do not agree. Check `allow_reversing`, `use_rotate_to_heading`, and the smoother's `min_velocity` (see **Reversing and rotation**). A stale `install/` copy of the params causes the same symptom.
 - **Check the velocity command** while a goal is active:
 
   ```bash
@@ -468,11 +588,11 @@ Typical controller log:
   ```
 
   All zeros means the controller outputs nothing. Non-zero values mean the command is not reaching the robot (remap or velocity smoother issue).
-- **Swap in DWB**: name the DWB plugin `FollowPath` and send the same goal. If DWB moves the robot, the problem is MPPI load.
+- **Test one controller alone**: set `controller_id` in the BT's `FollowPath` node to `MPPI` (or `DWB`) and send the same goal. If one works and the other does not, the problem is that controller's tuning.
 
 ## Robot is too close to a wall to turn or move
 
-The forklift's footprint reaches 0.92 m behind `base_footprint`, so a spin in place sweeps a circle of about 0.93 m radius and the Spin recovery aborts near walls. Back the robot out first:
+The forklift's footprint reaches 0.90 m behind `base_footprint`, so a spin in place sweeps a circle of about 0.95 m radius. The behavior tree has no `Spin` or `BackUp` recovery, so back the robot out yourself:
 
 ```bash
 ros2 run teleop_twist_keyboard teleop_twist_keyboard
@@ -487,15 +607,13 @@ ros2 service call /local_costmap/clear_entirely_local_costmap nav2_msgs/srv/Clea
 ros2 service call /global_costmap/clear_entirely_global_costmap nav2_msgs/srv/ClearEntireCostmap {}
 ```
 
-For a long robot, consider a custom behavior tree (set via `default_nav_to_pose_bt_xml`) that runs `BackUp` before `Spin` in recovery.
-
 ## Useful log lines
 
 | Message | Meaning |
 |---|---|
 | `Starting point in lethal space` | Planner rejected the start pose; back out and clear costmaps |
 | `Optimizer fail to compute path` | MPPI found no collision-free trajectory |
-| `Collision Ahead` | Spin or BackUp aborted because the swept footprint hits a cost cell |
+| `Collision Ahead` | The controller or a behavior aborted because the swept footprint hits a cost cell |
 
 ---
 
@@ -511,7 +629,7 @@ Source Workspace
 Run verify.sh
        │
        ▼
-Run mapping.sh  (add `forklift` for the forklift URDF)
+Run mapping.sh
        │
        ▼
 Choose Mapping Method
@@ -534,7 +652,7 @@ Map Saved (.pgm + .yaml)
 Run kill.sh
        │
        ▼
-Run start.sh <robot_type> <map_name>
+Run start.sh <map_name>
        │
        ▼
 Open RViz
@@ -558,13 +676,13 @@ Run kill.sh
 
 ## Mapping (SLAM)
 
-While `mapping.sh` is running, RViz opens automatically with the correct config from:
+While `mapping.sh` is running, RViz opens automatically with the forklift config:
 
 ```text
-mybot_slam/rviz/
+mybot_slam/rviz/fork_mapping.rviz
 ```
 
-This folder holds `slam.rviz` and `fork_mapping.rviz`.
+It shows the frames, forklift model, `/scan` and `/map`. The folder also holds `slam.rviz`; the mapping script selects `fork_mapping.rviz`.
 
 ## Navigation (Nav2)
 
@@ -574,7 +692,7 @@ While `start.sh` is running, RViz opens automatically with the navigation config
 mybot_navigation/rviz/nav2.rviz
 ```
 
-Set the Fixed Frame to `map` and confirm `Map`, `Costmap`, `Path`, `LaserScan`, and `TF` displays are active. The config also shows the local and global costmaps and the footprint polygon (`/global_costmap/published_footprint`), which is the quickest way to see whether the robot fits a gap.
+Set the Fixed Frame to `map` and confirm `Map`, `Costmap`, `Path`, `LaserScan`, and `TF` displays are active. The navigation launch attempts to publish an initial pose automatically; adjust it with **2D Pose Estimate** if the default pose is not the robot's actual position. The config also shows the local and global costmaps and the footprint polygon (`/global_costmap/published_footprint`), which is the quickest way to see whether the robot fits a gap.
 
 ---
 
@@ -604,10 +722,10 @@ Important interfaces include:
 ```text
 /odom
 /odometry/filtered  (EKF output, used by Nav2)
-odom → base_link (EKF-fused)
+odom → base_footprint (diff-drive odometry)
 ```
 
-The forklift diff-drive controller publishes odometry as `odom → base_footprint`.
+The EKF publishes the filtered odometry used by Nav2.
 
 ### Other topics (forklift)
 ```text
@@ -634,10 +752,11 @@ ros2 run tf2_tools view_frames
 | Script | Purpose |
 |---|---|
 | `verify.sh` | Verifies the ROS 2 environment, required packages, built workspace, scripts, and saved maps |
-| `mapping.sh [forklift]` | Launches mapping workflow with SLAM backend selection menu; uses the mybot URDF, or the forklift URDF when `forklift` is passed |
-| `start.sh <robot_type> <map_name>` | Starts navigation using the selected robot model and saved map, e.g. `bash start.sh forklift warehouse` |
+| `mapping.sh` | Launches the forklift mapping workflow with a SLAM backend selection menu, RViz and teleop |
+| `start.sh [map]` | Starts forklift navigation with an optional saved map name or path, e.g. `bash start.sh warehouse`; with no argument it asks for a map (Enter = default) |
+| `split_node_logs.py` | Used by `start.sh` to split the launch output into one log file per node |
 | `debug_amcl.sh` | AMCL localization debugging: node lifecycle state, initial pose publish, `/amcl_pose`, and `map → odom` TF checks |
-| `kill.sh` | Terminates all running ROS2, Gazebo, and related processes |
+| `kill.sh` | Terminates all running ROS2, Gazebo, and related processes; called by `mapping.sh` and `start.sh` |
 | `save_map.py` | Interactive script to save the current map (prompts for name) |
 
 ---
@@ -649,21 +768,25 @@ Generated maps:
 ```text
 mybot_slam/maps/
 ├── hospital.yaml / .pgm
-└── warehouse.yaml / .pgm
+├── warehouse.yaml / .pgm
+├── warehouse2.yaml / .pgm
+├── warehouse_cartographer.yaml / .pgm
+└── warehouse_new_slam.yaml / .pgm
 ```
 
 New maps are saved here by `save_map.py` (for example `warehouse.yaml` / `.pgm` after mapping the warehouse world). A keepout mask, if used, is a separate image and yaml saved alongside the map.
 
-Logs:
+Logs: each run of `mapping.sh` or `start.sh` creates a new numbered folder.
 
 ```text
 logs/
-├── log1/
-│   ├── gazebo.log
-│   └── navigation.log
-└── log2/
-    ├── gazebo.log
-    └── navigation.log
+└── log1/
+    ├── gazebo.log          # combined Gazebo launch output
+    ├── navigation.log      # combined Nav2 launch output (start.sh)
+    ├── slam.log / cartographer.log / rviz.log   # mapping.sh
+    ├── ros/                # ROS 2 per-node log directory (ROS_LOG_DIR)
+    ├── gazebo/             # one log file per Gazebo-side node
+    └── navigation/         # one log file per Nav2 node
 ```
 
 ---
@@ -700,8 +823,8 @@ The system is designed to demonstrate:
 
 - ✅ Comparative SLAM study across two backends
 - ✅ Real-time LiDAR mapping
-- ✅ Multi-planner Nav2 navigation (Smac Hybrid-A*, ThetaStar, NavFn) with MPPI and DWB controllers
-- ✅ Footprint-aware planning for the forklift, including reversing out of tight spots
+- ✅ Nav2 navigation with Smac 2D and Regulated Pure Pursuit, using a custom clear-costmap-and-replan behavior tree
+- ✅ Reverse-capable path following for the forklift in narrow aisles
 - ✅ EKF-based sensor fusion
 - ✅ Saved occupancy-grid maps
 - ✅ One-command mapping/navigation/cleanup workflow
@@ -727,12 +850,13 @@ docs/
 - Dynamic obstacle avoidance
 - Per-goal planner auto-selection
 - Keepout-zone masks generated per world
-- Custom recovery behavior tree (BackUp before Spin) for the forklift
+- Optional MPPI / DWB controller fallback branch in the behavior tree (the plugins are configured but not selected by the active tree)
+- Fixing the forklift's in-place rotation in Gazebo (one-wheel pivot, wheel and caster friction)
 - Isaac ROS perception integration
 - YOLOv8-based object detection node
 - Improved TF tree stability across SLAM backends
 - Forklift lift actuation (position controller)
-- Mapping and Nav2 navigation in the warehouse world
+- Additional map and world presets for repeatable warehouse navigation tests
 
 ---
 
