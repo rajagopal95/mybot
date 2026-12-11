@@ -18,7 +18,7 @@ The workspace contains:
 - Nav2-based navigation with EKF-fused odometry
 - Footprint-aware planning (Smac Hybrid-A*) and MPPI control for the forklift
 - Interactive map-saving script
-- Shell scripts for one-command mapping, navigation, verification, and cleanup (`mapping.sh` and `start.sh` support both `mybot` and `forklift`)
+- Shell scripts for one-command forklift mapping, navigation, verification, and cleanup (`mapping.sh` and `start.sh`)
 
 ---
 
@@ -37,7 +37,7 @@ The workspace contains:
 - 📄 Log generation
 - 🛠️ One-command mapping / navigation / verify / kill scripts
 - 🩺 AMCL localization debug script (`debug_amcl.sh`)
-- 🔀 Robot selection from the scripts: mybot by default, forklift with the `forklift` argument
+- 🔀 Forklift is the default robot for `mapping.sh` and `start.sh`
 
 ---
 
@@ -217,12 +217,10 @@ It checks the ROS 2 Humble environment, required and forklift packages, Gazebo, 
 ## 2. Mapping — `mapping.sh`
 
 ```bash
-bash mapping.sh forklift    # forklift AMR
+bash mapping.sh
 ```
 
-### Choosing the robot
-
-By default, `mapping.sh` uses the **mybot** URDF (`mybot.urdf.xacro`). Pass `forklift` as an argument to use the forklift URDF (`fork_redesigned_urdf.xacro`) instead. The SLAM backend menu below appears in both cases.
+`mapping.sh` uses the **forklift** robot model and the `fork_gazebo.launch.py` Gazebo launch file. Run it from `~/mybot_ws/src/mybot`.
 
 You'll be prompted to choose a SLAM backend:
 
@@ -234,7 +232,7 @@ You'll be prompted to choose a SLAM backend:
 1. SLAM Toolbox
 2. Cartographer
 
-Enter your choice:
+Enter your choice [1-2]:
 ```
 
 | Choice | Backend | Notes |
@@ -242,7 +240,7 @@ Enter your choice:
 | `1` | **SLAM Toolbox** | Lightweight 2D lidar SLAM, good default |
 | `2` | **Cartographer** | Pose-graph SLAM, strong loop closure on larger maps |
 
-Each choice launches Gazebo, the robot model, the selected SLAM package, and RViz. Drive the robot around until the environment is fully mapped.
+Each choice launches Gazebo, the forklift model, the selected SLAM package, and RViz. The script also opens a separate terminal running the keyboard teleop node. Drive the robot around until the environment is fully mapped.
 
 ### Save the map
 
@@ -255,24 +253,28 @@ Enter map name:
 warehouse
 ```
 
-Saved to `mybot_slam/maps/hospital.pgm` and `hospital.yaml`.
+Saved to `mybot_slam/maps/warehouse.pgm` and `warehouse.yaml`.
 
 ## 3. Navigation — `start.sh`
 
-Select the robot model and saved map when starting navigation:
+Start navigation for the default forklift robot. If no map argument is supplied, `start.sh` prompts for a map name; pressing Enter uses the default map configured by the navigation launch file.
 
 ```bash
-bash start.sh forklift warehouse
+bash start.sh warehouse
 ```
 
-The command arguments are:
+The optional argument can be:
 
-- `forklift` — selects the forklift AMR model.
-- `warehouse` — selects the saved warehouse map (`warehouse.yaml` and `warehouse.pgm`).
+- A map name, such as `warehouse`, which resolves to `mybot_slam/maps/warehouse.yaml`
+- A full or relative path to a `.yaml` map file
 
-For the standard MyBot in the hospital environment, use `bash start.sh mybot hospital`.
+```bash
+bash start.sh                  # choose a saved map interactively
+bash start.sh warehouse        # use mybot_slam/maps/warehouse.yaml
+bash start.sh /tmp/test.yaml   # use an explicit map path
+```
 
-Launches Gazebo, robot_state_publisher, localization, Nav2, and RViz using the selected robot model and saved map. Use a map made with the same world and robot you navigate with. For example, map the warehouse with `bash mapping.sh forklift`, save it as `warehouse`, and then run `bash start.sh forklift warehouse`.
+`start.sh` launches Gazebo with the forklift model, then starts Nav2, localization, and RViz. Use a map created in the same simulated environment and with the same robot. For example, map the warehouse with `bash mapping.sh`, save it as `warehouse`, and then run `bash start.sh warehouse`.
 
 **In RViz:**
 1. Click **2D Pose Estimate** → click + drag on the robot's actual position/heading.
@@ -290,7 +292,7 @@ bash debug_amcl.sh
 bash kill.sh
 ```
 
-Terminates all ROS2, Gazebo, and related processes. Run this between runs (e.g. switching from SLAM Toolbox to Cartographer, or from mybot to forklift) to avoid leftover nodes or port conflicts.
+Terminates all ROS2, Gazebo, and related processes. Run this between mapping and navigation, or before switching SLAM backends, to avoid leftover nodes or port conflicts.
 
 ---
 
@@ -299,35 +301,19 @@ Terminates all ROS2, Gazebo, and related processes. Run this between runs (e.g. 
 Run these commands from `~/mybot_ws/src/mybot` after sourcing `~/mybot_ws/install/setup.bash` as shown in the Quick Start Tutorial.
 
 ```bash
-# Terminal 1 — MyBot hospital workflow
+# Forklift mapping and navigation workflow
 bash verify.sh                 # sanity check
 
-bash mapping.sh                # mybot: choose 1 / 2
-# ... drive robot around, then Ctrl+C when mapping done ...
-ros2 run mybot_slam save_map.py
-# Enter map name: hospital
-
-sudo sh kill.sh                   # clean up before navigation
-
-# In RViz: 2D Pose Estimate -> Nav2 Goal
-# If localization fails, run in another terminal: bash debug_amcl.sh
-
-sudo sh kill.sh               # clean up when finished
-```
-
-### Forklift variant
-
-```bash
-# Forklift warehouse workflow
-bash mapping.sh forklift       # forklift URDF: choose 1 / 2
+bash mapping.sh                # choose 1 / 2
 # ... drive robot around, then Ctrl+C when mapping done ...
 ros2 run mybot_slam save_map.py
 # Enter map name: warehouse
 
-bash kill.sh
+bash kill.sh                   # clean up before navigation
+bash start.sh warehouse        # navigation with the warehouse map
 
-bash start.sh forklift warehouse  # navigation with the forklift and warehouse map
 # In RViz: 2D Pose Estimate -> Nav2 Goal
+# If localization fails, run in another terminal: bash debug_amcl.sh
 
 bash kill.sh
 ```
@@ -339,7 +325,7 @@ bash kill.sh
 There are two ways to run the forklift:
 
 - `fork_gazebo.launch.py` — simulation and teleop only (described below).
-- `bash mapping.sh forklift` / `bash start.sh forklift warehouse` — the full SLAM and Nav2 workflows with the forklift URDF and selected warehouse map.
+- `bash mapping.sh` / `bash start.sh warehouse` — the full forklift SLAM and Nav2 workflows with a saved warehouse map.
 
 The forklift AMR has its own Gazebo launch file, `fork_gazebo.launch.py`. It starts Gazebo with the chosen world, publishes the robot description, spawns the robot as `fork_robot`, starts the `/scan` laser filter, and spawns `joint_state_broadcaster` and `diff_drive_controller` after a short delay.
 
@@ -377,7 +363,7 @@ ros2 launch mybot_gazebo fork_gazebo.launch.py \
   x_pose:=<x> y_pose:=<y> yaw_pose:=<yaw>
 ```
 
-If the robot spawns inside a shelf, choose a different `x_pose` / `y_pose` until it sits in an aisle. The saved `hospital` map only fits the hospital world, so map the warehouse again with `mapping.sh forklift` before using Nav2 there.
+If the robot spawns inside a shelf, choose a different `x_pose` / `y_pose` until it sits in an aisle. The saved `hospital` map only fits the hospital world, so map the warehouse again with `mapping.sh` before using Nav2 there.
 
 ## Drive it
 
@@ -511,7 +497,7 @@ Source Workspace
 Run verify.sh
        │
        ▼
-Run mapping.sh  (add `forklift` for the forklift URDF)
+Run mapping.sh
        │
        ▼
 Choose Mapping Method
@@ -534,7 +520,7 @@ Map Saved (.pgm + .yaml)
 Run kill.sh
        │
        ▼
-Run start.sh <robot_type> <map_name>
+Run start.sh [map_name_or_path]
        │
        ▼
 Open RViz
@@ -634,8 +620,8 @@ ros2 run tf2_tools view_frames
 | Script | Purpose |
 |---|---|
 | `verify.sh` | Verifies the ROS 2 environment, required packages, built workspace, scripts, and saved maps |
-| `mapping.sh [forklift]` | Launches mapping workflow with SLAM backend selection menu; uses the mybot URDF, or the forklift URDF when `forklift` is passed |
-| `start.sh <robot_type> <map_name>` | Starts navigation using the selected robot model and saved map, e.g. `bash start.sh forklift warehouse` |
+| `mapping.sh [--help]` | Starts the forklift Gazebo and mapping workflow, then prompts for SLAM Toolbox or Cartographer |
+| `start.sh [map_name_or_path]` | Starts forklift navigation; accepts a map name or explicit YAML path, or prompts when omitted |
 | `debug_amcl.sh` | AMCL localization debugging: node lifecycle state, initial pose publish, `/amcl_pose`, and `map → odom` TF checks |
 | `kill.sh` | Terminates all running ROS2, Gazebo, and related processes |
 | `save_map.py` | Interactive script to save the current map (prompts for name) |
