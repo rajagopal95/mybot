@@ -20,12 +20,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0 0 0" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/base_link.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_motor_link_1">
@@ -41,12 +35,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.046591 -0.481881 0.034" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_motor_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="right_motor_link_1">
@@ -62,12 +50,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.4625 -0.481881 0.034" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_motor_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_wheel_link_1">
@@ -84,9 +66,13 @@
     <material name="silver"/>
   </visual>
   <collision>
-    <origin xyz="-0.080339 -0.481881 0.034" rpy="0 0 0"/>
+    <!-- The Fusion mesh origin is expressed in the assembly frame, not this
+         wheel joint frame. A mesh collision therefore rotates about the wrong
+         point and can pin this wheel to the floor. Keep the visual mesh above,
+         but use a centered physical wheel for Gazebo contact. -->
+    <origin xyz="0 0 0" rpy="0 1.570796 0"/>
     <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_wheel_link_1.stl" scale="0.001 0.001 0.001"/>
+      <sphere radius="0.053"/>
     </geometry>
   </collision>
 </link>
@@ -105,9 +91,10 @@
     <material name="silver"/>
   </visual>
   <collision>
-    <origin xyz="0.497251 -0.481881 0.034" rpy="0 0 0"/>
+    <!-- Match the left drive wheel: collision centred on the joint axis. -->
+    <origin xyz="0 0 0" rpy="0 1.570796 0"/>
     <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_wheel_link_1.stl" scale="0.001 0.001 0.001"/>
+      <sphere radius="0.053"/>
     </geometry>
   </collision>
 </link>
@@ -125,12 +112,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.800881 -0.14442" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_coupling_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_center_slot_1">
@@ -146,12 +127,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.824421 -0.13292" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_center_slot_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_left_link_1">
@@ -167,12 +142,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.073955 -0.904421 0.01148" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_left_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_right_link_1">
@@ -188,12 +157,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.343955 -0.904421 0.01148" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_right_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_caster_link_1">
@@ -210,9 +173,9 @@
     <material name="silver"/>
   </visual>
   <collision>
-    <origin xyz="0.004955 -0.901881 -0.005" rpy="0 0 0"/>
+    <origin xyz="0.0323 -0.0097 -0.062" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_caster_link_1.stl" scale="0.001 0.001 0.001"/>
+      <sphere radius="0.03"/>
     </geometry>
   </collision>
 </link>
@@ -231,9 +194,9 @@
     <material name="silver"/>
   </visual>
   <collision>
-    <origin xyz="0.410955 -0.901881 -0.005" rpy="0 0 0"/>
+    <origin xyz="-0.0325 -0.0104 -0.062" rpy="0 0 0"/>
     <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_caster_link_1.stl" scale="0.001 0.001 0.001"/>
+      <sphere radius="0.03"/>
     </geometry>
   </collision>
 </link>
@@ -251,12 +214,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.073955 -0.864421 -0.13852" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_left_h_slot_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_right_h_slot_1">
@@ -272,12 +229,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.343955 -0.864421 -0.13852" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_right_h_slot_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="front_bottom_slot_link_1">
@@ -293,12 +244,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.207955 -0.454881 -0.005" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/front_bottom_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_front_slot_right_link_1">
@@ -314,12 +259,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.444955 -0.451881 -0.045" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_front_slot_right_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_front_slot_left_link_1">
@@ -335,12 +274,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.029045 -0.451881 -0.045" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_front_slot_left_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="rear_bottom_slot_link_1">
@@ -356,12 +289,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.207955 -0.76 -0.005" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/rear_bottom_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_rear_slot_left_link_1">
@@ -377,12 +304,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.007091 -0.496881 0.651881" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_rear_slot_left_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="front_panel_link_1">
@@ -398,12 +319,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.207955 -0.451881 -0.008" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/front_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_side_left_1">
@@ -419,12 +334,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.069091 -1.067762 -0.5375" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_side_left_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_rear_right_1">
@@ -440,12 +349,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.891909 -0.0 -0.8455" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_rear_right_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="Webcam_1">
@@ -461,12 +364,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.207205 -0.818881 -0.0506" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/Webcam_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="right_bottom_slot_link_1">
@@ -482,12 +379,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.407955 -0.451881 -0.042" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_bottom_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_bottom_slot_link_1">
@@ -503,12 +394,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.007955 -0.451881 -0.042" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_bottom_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="right_motor_holder_link_1">
@@ -524,12 +409,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.428 -0.466881 -0.0" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_motor_holder_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_motor_holder_link_1">
@@ -545,12 +424,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.012091 -0.466881 0.0" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_motor_holder_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="clamp_link_1">
@@ -566,12 +439,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.762881 -0.9764" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/clamp_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_side_right_1">
@@ -587,12 +454,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.005 -1.060262 -0.5275" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_side_right_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="right_panel_link_1">
@@ -608,12 +469,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.447955 -0.454881 -0.505" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/right_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="left_panel_link_1">
@@ -629,12 +484,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.032045 -0.454881 -0.505" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/left_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="center_panel_link_1">
@@ -650,12 +499,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.004969 -0.962883 -0.55" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/center_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="top_panel_link_1">
@@ -671,12 +514,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.004969 -0.962883 -0.55" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/top_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_top_slot_link_1">
@@ -692,12 +529,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.031045 -0.759881 -0.945" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_top_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_rear_slot_right_link_1">
@@ -713,12 +544,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.448955 -0.759881 -0.945" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_rear_slot_right_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_rear_left_1">
@@ -734,12 +559,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.411909 -0.0 -0.8455" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_rear_left_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="lead_screw_link_1">
@@ -755,12 +574,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.800881 -0.90442" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/lead_screw_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="rear_panel_link_1">
@@ -776,12 +589,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.445955 -0.762881 -0.045" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/rear_panel_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_bottom_slot_link_1">
@@ -797,12 +604,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.891909 -0.0 -0.8455" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_bottom_slot_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="bottom_screw_holder_link_1">
@@ -818,12 +619,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="-0.027045 -1.591962 0.145205" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/bottom_screw_holder_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="imu_link_1">
@@ -839,12 +634,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.207575 -0.606075 -0.355" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/imu_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_front_left_1">
@@ -860,12 +649,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.464909 -0.893762 -0.8585" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_front_left_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ultrasonic_front_right_1">
@@ -881,12 +664,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.944909 -0.893762 -0.8585" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ultrasonic_front_right_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="nema_link_1">
@@ -902,12 +679,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.800881 -0.9264" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/nema_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="coupling_link_1">
@@ -923,12 +694,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.208955 -0.800881 -0.90442" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/coupling_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="fork_holder_link_1">
@@ -944,12 +709,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.859835 -0.741926 -1.76884" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/fork_holder_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="ydliar_plate_link_1">
@@ -965,12 +724,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.704909 -0.893762 -0.8585" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/ydliar_plate_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <link name="lidar_link_1">
@@ -986,12 +739,6 @@
     </geometry>
     <material name="silver"/>
   </visual>
-  <collision>
-    <origin xyz="0.20837 -0.437217 -0.075" rpy="0 0 0"/>
-    <geometry>
-      <mesh filename="file://$(find mybot_description)/meshes/lidar_link_1.stl" scale="0.001 0.001 0.001"/>
-    </geometry>
-  </collision>
 </link>
 
 <joint name="Rigid_15" type="fixed">
@@ -1317,8 +1064,8 @@
 <link name="battery_link">
   <inertial>
     <origin xyz="0 0 0" rpy="0 0 0"/>
-    <mass value="200.0"/>
-    <inertia ixx="1.2817" ixy="0" ixz="0" iyy="1.7400" iyz="0" izz="2.5417"/>
+    <mass value="1.5"/>
+    <inertia ixx="0.0096" ixy="0" ixz="0" iyy="0.0131" iyz="0" izz="0.0191"/>
   </inertial>
 </link>
 
@@ -1354,27 +1101,11 @@
   <origin xyz="0 0 0" rpy="0 0 -1.570796"/>
 </joint>
 
-<!-- ===== ros2_control (replaces the old libgazebo_ros_diff_drive plugin) ===== -->
+<!-- ===== ros2_control: fork lift only ===== -->
 <ros2_control name="GazeboSystem" type="system">
   <hardware>
     <plugin>gazebo_ros2_control/GazeboSystem</plugin>
   </hardware>
-  <joint name="Rigid_17">
-    <command_interface name="velocity">
-      <param name="min">-10</param>
-      <param name="max">10</param>
-    </command_interface>
-    <state_interface name="position"/>
-    <state_interface name="velocity"/>
-  </joint>
-  <joint name="Rigid_18">
-    <command_interface name="velocity">
-      <param name="min">-10</param>
-      <param name="max">10</param>
-    </command_interface>
-    <state_interface name="position"/>
-    <state_interface name="velocity"/>
-  </joint>
   <joint name="Slider_128">
     <command_interface name="position"/>
     <state_interface name="position">
@@ -1389,11 +1120,6 @@
     <robot_param>robot_description</robot_param>
     <robot_param_node>robot_state_publisher</robot_param_node>
     <parameters>$(find mybot_gazebo)/config/fork_controllers.yaml</parameters>
-    <ros>
-      <remapping>diff_drive_controller/odom:=/odom</remapping>
-      <!-- Guard sits between Nav2 (/cmd_vel) and the wheels (/cmd_vel_safe). -->
-      <remapping>diff_drive_controller/cmd_vel_unstamped:=/cmd_vel_safe</remapping>
-    </ros>
   </plugin>
 </gazebo>
 
@@ -1606,5 +1332,28 @@
 <xacro:ultrasonic_sensor name="ultrasonic_side_left" parent="ultrasonic_side_left_1" xyz="-0.028052 -0.459881 -0.482779" yaw="0.000000"/>
 <xacro:ultrasonic_sensor name="ultrasonic_side_right" parent="ultrasonic_side_right_1" xyz="-0.461948 -0.454881 -0.470529" yaw="-3.141593"/>
 
+
+<!-- ===== Drive wheels: torque-limited Gazebo diff drive ===== -->
+<gazebo>
+  <plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
+    <ros>
+      <remapping>cmd_vel:=/cmd_vel_safe</remapping>
+      <remapping>odom:=/odom</remapping>
+    </ros>
+    <update_rate>50</update_rate>
+    <left_joint>Rigid_17</left_joint>
+    <right_joint>Rigid_18</right_joint>
+    <wheel_separation>0.5776</wheel_separation>
+    <wheel_diameter>0.106</wheel_diameter>
+    <max_wheel_torque>50</max_wheel_torque>
+    <max_wheel_acceleration>1.0</max_wheel_acceleration>
+    <odometry_source>0</odometry_source>
+    <publish_odom>true</publish_odom>
+    <publish_odom_tf>false</publish_odom_tf>
+    <publish_wheel_tf>true</publish_wheel_tf>
+    <odometry_frame>odom</odometry_frame>
+    <robot_base_frame>base_footprint</robot_base_frame>
+  </plugin>
+</gazebo>
 
 </robot>

@@ -1,0 +1,9 @@
+apriltag:
+  ros__parameters:
+    family: 36h11
+    size: 0.15          # black square edge in metres
+    max_hamming: 0
+    tag:
+      ids: [0]
+      frames: [pallet_tag]
+      sizes: [0.15]

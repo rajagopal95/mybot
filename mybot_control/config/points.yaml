@@ -1,0 +1,25 @@
+points:
+  dock:
+    x: -0.3562
+    y: -0.1382
+    yaw: 0.057
+  sub_point_1:
+    x: 1.2008
+    y: -1.7805
+    yaw: -1.2829
+  sub_point_2:
+    x: 1.3315
+    y: -4.5599
+    yaw: -1.3857
+  load_station:
+    x: 1.6879
+    y: -7.8011
+    yaw: -1.3868
+  sub_point_3:
+    x: 0.1409
+    y: -5.6923
+    yaw: -1.388
+  unload_point:
+    x: -1.3968
+    y: -3.3216
+    yaw: -1.389

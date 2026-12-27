@@ -156,14 +156,19 @@ controller_server:
       # Long: near-goal crawl with collision+reversing can be slow without being stuck.
       movement_time_allowance: 180.0
 
+    # general_goal_checker:
+    #   stateful: False
+    #   plugin: "nav2_controller::SimpleGoalChecker"
+    #   # Slightly wider: collision footprint often stops ~0.3 m short of path end.
+    #   xy_goal_tolerance: 0.35
+    #   # Wide yaw tolerance — do not hunt the RViz arrow.
+    #   yaw_goal_tolerance: 3.14
+    
     general_goal_checker:
-      stateful: False
+      stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
-      # Slightly wider: collision footprint often stops ~0.3 m short of path end.
-      xy_goal_tolerance: 0.35
-      # Wide yaw tolerance — do not hunt the RViz arrow.
-      yaw_goal_tolerance: 3.14
-
+      xy_goal_tolerance: 0.15
+      yaw_goal_tolerance: 0.10
     # ---------------- RPP (primary FollowPath) ----------------
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"
@@ -187,14 +192,14 @@ controller_server:
       regulated_linear_scaling_min_radius: 0.55
       regulated_linear_scaling_min_speed: 0.10
       # OFF when allow_reversing (Nav2 mutual exclusion).
-      use_rotate_to_heading: false
-      rotate_to_heading_min_angle: 0.80
-      rotate_to_heading_angular_vel: 0.70
-      max_angular_accel: 10.0
+      use_rotate_to_heading: true
+      rotate_to_heading_min_angle: 0.50
+      rotate_to_heading_angular_vel: 0.40
+      max_angular_accel: 1.0
       max_robot_pose_search_dist: 2.5
       use_interpolation: true
       # ON: drive backward to goals behind the robot.
-      allow_reversing: true
+      allow_reversing: false
 
     # ---------------- MPPI (alternate) ----------------
     MPPI:
@@ -208,7 +213,7 @@ controller_server:
       temperature: 0.3
       gamma: 0.015
       vx_max: 0.28
-      vx_min: -0.10
+      vx_min: 0.0
       wz_max: 0.50
       vx_std: 0.12
       wz_std: 0.20
@@ -450,7 +455,7 @@ planner_server:
       tolerance: 0.05
       downsample_costmap: false
       downsampling_factor: 1
-      allow_unknown: true
+      allow_unknown: false
       max_iterations: 1000000
       max_on_approach_iterations: 1000
       max_planning_time: 3.0

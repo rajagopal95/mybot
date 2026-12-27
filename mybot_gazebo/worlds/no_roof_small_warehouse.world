@@ -217,6 +217,13 @@
         <pose frame=''>-0.276098 -9.481944 0.023266 0 0 0</pose>
 	</model>
 
+      <!-- 400 mm pallet, placed in the open aisle away from the dock/start area. -->
+      <include>
+        <uri>model://mybot_pallet</uri>
+        <!-- STL origin is vertically centred, so z=0.05 puts its base on the floor. -->
+        <pose>3.0 -7.8 0.05 0 0 0</pose>
+      </include>
+
     	
     <light name="Warehouse_CeilingLight_003" type="point">
       <pose frame="">0 0 9 0 0 0</pose>
