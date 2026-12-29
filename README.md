@@ -20,10 +20,11 @@ The workspace contains:
 - Gazebo simulation worlds (hospital, room, warehouse) and AWS warehouse models
 - Two SLAM backends (SLAM Toolbox, Cartographer)
 - Nav2-based navigation with EKF-fused odometry
-- Smac 2D global planning and Regulated Pure Pursuit path following with reversing, tuned for the forklift; MPPI and DWB are configured as alternate controller plugins
+- Smac 2D global planning and Regulated Pure Pursuit path following, tuned for the forklift; MPPI and DWB are configured as alternate controller plugins
 - A custom behavior tree: follow with RPP; on failure, clear the local costmap and replan. MPPI and DWB are configured as alternate controllers but are not called by the active behavior tree
 - Interactive map-saving script
 - Shell scripts for one-command mapping, navigation, verification, and cleanup (`mapping.sh` and `start.sh` are forklift-only)
+- `mybot_control`: record points in RViz, drive to them from a menu, and pick up and drop a pallet using an AprilTag
 
 ---
 
@@ -32,7 +33,8 @@ The workspace contains:
 - 🚜 Forklift AMR simulation with a rectangular wheel-to-fork footprint
 - 🗺️ Multiple SLAM algorithms — SLAM Toolbox, Cartographer
 - 🚀 ROS 2 Nav2 navigation stack (Smac 2D planner, RPP primary controller, MPPI and DWB alternate plugins)
-- 🔁 Reverse-capable path following: goals behind the robot are driven in reverse instead of spinning, which suits narrow aisles
+- 🔁 Rotate-to-heading path following: the robot turns towards a goal and drives forward
+- 📦 AprilTag pallet docking, fork lift and drop from a terminal menu
 - 🌲 Custom behavior tree: RPP path following, then local costmap clearing and replanning on failure; no automatic MPPI / DWB fallback
 - 📡 Ultrasonic range layer in the local costmap for obstacles below the lidar plane
 - 🚧 Optional keepout zones to block specific narrow gaps
@@ -70,6 +72,16 @@ The workspace contains:
 mybot_ws/
 └── src/
     └── mybot/
+        ├── mybot_control/            # Saved points, navigation menu, pallet docking
+        │   ├── config/
+        │   │   ├── points.yaml
+        │   │   └── tags.yaml
+        │   └── scripts/
+        │       ├── collect_clicked_points.py
+        │       ├── navigate_points.py
+        │       ├── pallet_dock.py
+        │       ├── reverse_to_apriltag.py
+        │       └── add_fork_collision.py
         ├── mybot_description/        # Forklift AMR description and meshes
         │   ├── meshes/               # STL meshes
         │   └── urdf/
@@ -170,7 +182,9 @@ ros-humble-gazebo-ros2-control \
 ros-humble-ros2-control \
 ros-humble-ros2-controllers \
 ros-humble-xacro \
-ros-humble-laser-filters
+ros-humble-laser-filters \
+ros-humble-gazebo-plugins \
+ros-humble-apriltag-ros
 ```
 
 ---
@@ -182,11 +196,11 @@ First create the workspace named `mybot_ws`, with a `src` folder inside it, then
 ```bash
 mkdir -p ~/mybot_ws/src
 cd ~/mybot_ws/src
-git clone https://github.com/rajagopal95/mybot.git 
+git clone -b nav-reverse https://github.com/rajagopal95/mybot.git
 cd ~/mybot_ws
 ```
 
-The repository is cloned into `~/mybot_ws/src/mybot`. The ROS package names (`mybot_description`, `mybot_gazebo`, `mybot_navigation`, and `mybot_slam`) are retained even though the supported robot model is the forklift AMR.
+The repository is cloned into `~/mybot_ws/src/mybot`. The ROS package names (`mybot_description`, `mybot_gazebo`, `mybot_navigation`, `mybot_slam`, and `mybot_control`) are retained even though the supported robot model is the forklift AMR.
 
 ---
 
@@ -219,9 +233,28 @@ export ROS_LOCALHOST_ONLY=1    # 1 = this PC only, 0 = allow other machines
 
 ---
 
+# 🆕 Recent Changes (`nav-reverse`)
+
+- **Drive wheels** use the torque-limited `libgazebo_ros_diff_drive` plugin instead of `gazebo_ros2_control`, which now drives only the fork slider.
+- **Collisions:** wheels and casters are spheres and the fork tines are boxes. The body mesh collisions were removed because the robot slid with them.
+- **Odometry:** the plugin publishes Gazebo's true pose (`odometry_source` 1). Its reported velocity had the wrong sign in testing, so both EKF files use changes in pose (`odom0_differential: true`) instead.
+- **Nav2:** reversing off, rotate-to-heading on; AMCL alphas `0.05`, random recovery particles off.
+- **`mybot_control`:** points are kept in collection order, and `all` picks up and drops the pallet.
+- **Pallet:** an AprilTag pallet is part of the warehouse world.
+
+## Known limitations
+
+- Using the true pose is a simulation shortcut. A real robot needs wheel odometry, so the EKF settings must be changed back for hardware.
+- The robot does not turn exactly about the middle of its drive axle.
+- The body has no collision shape, so it passes through obstacles it touches.
+- AMCL heading jumps on turns were seen; the new settings are not yet confirmed to fix them.
+- `tags.yaml` lists a 0.15 m tag, but `pallet_dock.py` uses 0.12 m, which matches the pallet model.
+
+---
+
 # 🧭 Quick Start Tutorial
 
-The full workflow revolves around four scripts: `verify.sh`, `mapping.sh`, `start.sh`, and `kill.sh`.
+Mapping and navigation revolve around four scripts: `verify.sh`, `mapping.sh`, `start.sh`, and `kill.sh`. Pallet handling uses the `mybot_control` package (step 4).
 
 ## 1. Verify your setup
 
@@ -302,7 +335,82 @@ If the robot does not localize (no `map → odom` transform, or the pose does no
 bash debug_amcl.sh
 ```
 
-## 4. Shut everything down — `kill.sh`
+## 4. Pallet pick and drop — `mybot_control`
+
+Keep `start.sh` running and open new terminals. In each one:
+
+```bash
+source ~/mybot_ws/install/setup.bash
+```
+
+> The point scripts use `/home/raja/mybot_ws/src/mybot/mybot_control/config/points.yaml`. On another computer, change `POINTS_FILE` at the top of both scripts.
+
+### a. Record the points (only when they change)
+
+```bash
+ros2 run mybot_control collect_clicked_points.py
+```
+
+In RViz set the Fixed Frame to `map`, choose **Publish Point**, click a place, then type its name in the terminal: `dock`, `load_station`, `sub_point` or `unload_point`. Sub points are numbered automatically. The saved heading is the robot's current heading, not the direction of the click. Press Ctrl+C when finished.
+
+**The order in `points.yaml` is the driving order.** To change it, reorder the entries or delete them and record again. The saved order is:
+
+```text
+dock → sub_point_1 → sub_point_2 → load_station → sub_point_3 → unload_point
+```
+
+### b. Drive, pick up and drop
+
+```bash
+ros2 run mybot_control navigate_points.py
+```
+
+| Input | Action |
+|---|---|
+| number or name | Drive to that point, stopping at each point on the way |
+| `all` | Drive every point in order; pick up at `load_station`, drop at `unload_point` |
+| `pick` | Find the tag, reverse the forks into the pallet, lift |
+| `lift` / `lower` | Raise the forks (`FORK_UP`) or return them to `FORK_DOWN` |
+| `drop` | Lower the forks, then drive forward about 0.6 m |
+| `reload` | Read `points.yaml` again |
+| `q` | Quit |
+
+> **Keep the area around `unload_point` clear.** `drop` drives forward without checking for obstacles, and Nav2 accepts any final heading.
+
+### c. Dock on the pallet by itself
+
+`pick` runs this for you. To test docking alone, first drive near the pallet and make sure no Nav2 goal is active:
+
+```bash
+ros2 run mybot_control pallet_dock.py
+```
+
+It starts its own `apriltag_node`, turns until it sees tag ID 0 (36h11, 0.12 m), then reverses onto the pallet. The warehouse world already contains the tagged pallet (`models/pallet_tag`). If the final position is short or deep, adjust the `stop_distance` parameter (default 0.47 m).
+
+| Message | Meaning |
+|---|---|
+| `Obstacle behind, waiting` | A rear ultrasonic sensor reads under 0.25 m |
+| `SAFETY STOP` | It drove too far, took too long or moved away from the tag |
+| `Could not line up after 3 retries` | Alignment failed |
+
+### d. Move the forks by hand
+
+The slider points downwards, so **a more negative value is higher**.
+
+```bash
+ros2 topic pub --once /fork_position_controller/commands std_msgs/msg/Float64MultiArray "{data: [-0.12]}"   # up
+ros2 topic pub --once /fork_position_controller/commands std_msgs/msg/Float64MultiArray "{data: [0.02]}"    # pick / drop height
+```
+
+| Setting | Where | Value |
+|---|---|---|
+| `FORK_DOWN` | `navigate_points.py` | `0.02` |
+| `FORK_UP` | `navigate_points.py` | `-0.12` |
+| `Slider_128` `lower` limit (highest position) | `fork_redesigned.urdf.xacro` | `-0.12` |
+
+To lift higher, change `FORK_UP` and the `lower` limit together, rebuild, and restart Gazebo.
+
+## 5. Shut everything down — `kill.sh`
 
 ```bash
 bash kill.sh
@@ -342,7 +450,9 @@ There are two ways to run the forklift:
 - `fork_gazebo.launch.py` — simulation and teleop only (described below).
 - `bash mapping.sh` / `bash start.sh warehouse` — the full SLAM and Nav2 workflows with the forklift URDF and the selected map.
 
-The forklift AMR has its own Gazebo launch file, `fork_gazebo.launch.py`. It starts Gazebo with the chosen world, publishes the robot description, spawns the robot as `fork_robot`, starts the `/scan` laser filter, and spawns `joint_state_broadcaster` and `diff_drive_controller` after a short delay. The scripts start it with its default arguments.
+The forklift AMR has its own Gazebo launch file, `fork_gazebo.launch.py`. It starts Gazebo with the chosen world, publishes the robot description, spawns the robot as `fork_robot`, starts the `/scan` laser filter and ultrasonic nodes, and spawns `joint_state_broadcaster` and `fork_position_controller` after a short delay.
+
+> The launch file still tries to spawn `diff_drive_controller`. A `fork_diff_drive_spawner` failure is expected, because the Gazebo plugin drives the wheels. The scripts start it with its default arguments.
 
 ```bash
 cd ~/mybot_ws
@@ -392,7 +502,7 @@ ros2 run teleop_twist_keyboard teleop_twist_keyboard
 - Warehouse model files must use `model://<name>/...` mesh paths. A `file://models/...` path will not resolve and the mesh will not load.
 - Meshes are loaded from `mybot_description/meshes` through `package://mybot_description/meshes`.
 - The selected xacro controls whether the RGB camera is included (`use_camera:=true` by default); set `use_camera:=false` for a lower-overhead headless run.
-- The fork position controller is launched by `fork_gazebo.launch.py`; verify the matching xacro and controller configuration when testing lift actuation.
+- The fork position controller is launched by `fork_gazebo.launch.py`; see step 4 for the lift commands.
 
 ---
 
@@ -405,19 +515,19 @@ The forklift uses its own parameter set in `mybot_navigation/config/nav2_params.
 | Footprint | `[[0.12, 0.3088], [0.12, -0.3088], [-0.90, -0.3088], [-0.90, 0.3088]]` — approximately 0.62 m wide and 1.02 m long; the half-width matches the outside edge of the drive wheels |
 | Footprint padding | `0.0` in both costmaps |
 | Global planner | `GridBased` = `SmacPlanner2D`; Smac 2D uses a 2D grid motion model with axis/45° path segments and mild in-planner smoothing. `cost_travel_multiplier: 4.0` biases the path toward aisle centres |
-| Primary local controller | `FollowPath` = Regulated Pure Pursuit (RPP), with reversing enabled and rotate-to-heading disabled |
+| Primary local controller | `FollowPath` = Regulated Pure Pursuit (RPP), with rotate-to-heading enabled and reversing disabled |
 | RPP | `desired_linear_vel: 0.18`, lookahead `0.40 m` (range `0.25–0.65 m`), collision checking enabled with a `0.30 s` time horizon, and cost-regulated speed reduction |
 | MPPI alternate | DiffDrive model, `vx_max: 0.28`, `vx_min: -0.10`, `wz_max: 0.50`, `batch_size: 400`, `time_steps: 30`; configured in Nav2 but not selected by the active behavior tree |
 | DWB alternate | Configured as another controller plugin; not selected by the active behavior tree |
 | Controller rate | `10 Hz` |
 | Velocity smoother | `max_velocity: [0.28, 0.0, 0.80]`, `min_velocity: [-0.12, 0.0, -0.80]`, `OPEN_LOOP` feedback |
 | Progress checker | `PoseProgressChecker`: `0.015 m` movement **or** `0.20 rad` angular movement counts as progress; `movement_time_allowance: 180.0 s` |
-| Goal checker | `xy_goal_tolerance: 0.35 m`, `yaw_goal_tolerance: 3.14 rad` (final heading is effectively unrestricted) |
+| Goal checker | `xy_goal_tolerance: 0.15 m`, `yaw_goal_tolerance: 3.14 rad` (final heading is effectively unrestricted) |
 | Local costmap | `4 m × 4 m` rolling window, `0.05 m` resolution, voxel + ultrasonic range + inflation layers; `inflation_radius: 0.14 m`, `cost_scaling_factor: 3.0` |
 | Global costmap | Static map + LiDAR obstacle + inflation layers; ultrasonics are local-costmap only; inflation values match the local costmap |
 | Odometry | `/odometry/filtered` (EKF-fused), including the controller server and velocity smoother |
 | Scan topic | `/scan_filtered` for AMCL and both costmaps |
-| AMCL | Odometry alphas `0.2`, `z_hit: 0.7`, `z_rand: 0.2`, `recovery_alpha_fast: 0.0` |
+| AMCL | Odometry alphas `0.05`, `z_hit: 0.7`, `z_rand: 0.2`, `recovery_alpha_fast: 0.0`, `recovery_alpha_slow: 0.0` |
 
 ## Behavior tree
 
@@ -458,20 +568,17 @@ Notes:
 
 ## Reversing and rotation
 
-The forklift reverses toward goals behind it instead of spinning, because a spin about the axle sweeps the 0.90 m rear and does not fit in a 0.85–1.2 m aisle. Three settings must agree:
+The forklift turns in place towards its path and drives forward:
 
 ```yaml
 FollowPath:
-  use_rotate_to_heading: false
-  allow_reversing: true
-
-velocity_smoother:
-  min_velocity: [-0.12, 0.0, -0.80]   # a 0.0 here clamps every reverse command to zero
+  use_rotate_to_heading: true
+  allow_reversing: false
 ```
 
-`allow_reversing` and `use_rotate_to_heading` are mutually exclusive in RPP on Humble. To get an in-place rotation toward a goal behind the robot instead (for open floor only), set `use_rotate_to_heading: true` and `allow_reversing: false`. A spin is `linear.x = 0` with `angular.z != 0`, which makes one wheel go forward and the other backward.
+`allow_reversing` and `use_rotate_to_heading` are mutually exclusive in RPP on Humble. A turn in place sweeps the 0.90 m rear, so it needs open floor and may not fit in a 0.85–1.2 m aisle. Reversing onto the pallet is done by `pallet_dock.py`, not by Nav2.
 
-MPPI has a negative `vx_min` configured so it can reverse when explicitly selected. DWB currently has `min_vel_x: 0.0`, and neither alternate controller is selected by the active tree.
+MPPI and DWB are not selected by the active tree.
 
 ## Inflation and footprint checking
 
@@ -579,7 +686,7 @@ Typical controller log:
 
 - **"Control loop missed its desired rate"**: the controller is too slow. Check CPU use with `top`, since Gazebo and Nav2 compete for CPU. For MPPI, check the inflation radius (see above), then reduce `batch_size` or `time_steps`.
 - **"Failed to make progress"** comes from `progress_checker`. With `movement_time_allowance: 180.0` it reports a failure after 180 s without sufficient XY or yaw movement. It is a symptom of the stall, not the cause. The active BT then clears the local costmap and replans; it does not switch to MPPI automatically.
-- **A goal behind the robot does nothing**: the reversing settings do not agree. Check `allow_reversing`, `use_rotate_to_heading`, and the smoother's `min_velocity` (see **Reversing and rotation**). A stale `install/` copy of the params causes the same symptom.
+- **A goal behind the robot does nothing**: check `use_rotate_to_heading: true` and `allow_reversing: false` (see **Reversing and rotation**), and that there is room to turn. A stale `install/` copy of the params causes the same symptom.
 - **Check the velocity command** while a goal is active:
 
   ```bash
@@ -758,6 +865,11 @@ ros2 run tf2_tools view_frames
 | `debug_amcl.sh` | AMCL localization debugging: node lifecycle state, initial pose publish, `/amcl_pose`, and `map → odom` TF checks |
 | `kill.sh` | Terminates all running ROS2, Gazebo, and related processes; called by `mapping.sh` and `start.sh` |
 | `save_map.py` | Interactive script to save the current map (prompts for name) |
+| `collect_clicked_points.py` | `ros2 run mybot_control collect_clicked_points.py` — save RViz points |
+| `navigate_points.py` | `ros2 run mybot_control navigate_points.py` — navigation and pallet menu |
+| `pallet_dock.py` | `ros2 run mybot_control pallet_dock.py` — AprilTag reverse docking |
+| `reverse_to_apriltag.py` | Earlier docking controller, not used by the menu |
+| `add_fork_collision.py` | One-time URDF edit, already applied; no need to run it |
 
 ---
 
@@ -768,6 +880,7 @@ Generated maps:
 ```text
 mybot_slam/maps/
 ├── hospital.yaml / .pgm
+├── new-warehouse.yaml / .pgm
 ├── warehouse.yaml / .pgm
 ├── warehouse2.yaml / .pgm
 ├── warehouse_cartographer.yaml / .pgm
@@ -824,7 +937,7 @@ The system is designed to demonstrate:
 - ✅ Comparative SLAM study across two backends
 - ✅ Real-time LiDAR mapping
 - ✅ Nav2 navigation with Smac 2D and Regulated Pure Pursuit, using a custom clear-costmap-and-replan behavior tree
-- ✅ Reverse-capable path following for the forklift in narrow aisles
+- ✅ AprilTag pallet docking and fork lift in simulation
 - ✅ EKF-based sensor fusion
 - ✅ Saved occupancy-grid maps
 - ✅ One-command mapping/navigation/cleanup workflow
@@ -851,11 +964,11 @@ docs/
 - Per-goal planner auto-selection
 - Keepout-zone masks generated per world
 - Optional MPPI / DWB controller fallback branch in the behavior tree (the plugins are configured but not selected by the active tree)
-- Fixing the forklift's in-place rotation in Gazebo (one-wheel pivot, wheel and caster friction)
+- Turning exactly about the drive axle, and simple body collision shapes
 - Isaac ROS perception integration
 - YOLOv8-based object detection node
 - Improved TF tree stability across SLAM backends
-- Forklift lift actuation (position controller)
+- Running pallet handling on real hardware
 - Additional map and world presets for repeatable warehouse navigation tests
 
 ---
