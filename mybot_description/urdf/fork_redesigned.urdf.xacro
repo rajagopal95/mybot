@@ -142,6 +142,10 @@
     </geometry>
     <material name="silver"/>
   </visual>
+  <collision name="fork_tine_collision">
+    <origin xyz="-0.017 0.25 0.02" rpy="0 0 0"/>
+    <geometry><box size="0.04 0.5 0.04"/></geometry>
+  </collision>
 </link>
 
 <link name="fork_right_link_1">
@@ -157,6 +161,10 @@
     </geometry>
     <material name="silver"/>
   </visual>
+  <collision name="fork_tine_collision">
+    <origin xyz="0.02 0.25 0.017" rpy="0 0 0"/>
+    <geometry><box size="0.04 0.5 0.04"/></geometry>
+  </collision>
 </link>
 
 <link name="left_caster_link_1">
@@ -1029,7 +1037,7 @@
   <parent link="coupling_link_1"/>
   <child link="fork_holder_link_1"/>
   <axis xyz="-0.0 0.0 -1.0"/>
-  <limit upper="0.72" lower="0.02" effort="500" velocity="0.2"/>
+  <limit upper="0.72" lower="-0.12" effort="500" velocity="0.2"/>
   <dynamics damping="200" friction="50"/>
 </joint>
 
@@ -1347,13 +1355,27 @@
     <wheel_diameter>0.106</wheel_diameter>
     <max_wheel_torque>50</max_wheel_torque>
     <max_wheel_acceleration>1.0</max_wheel_acceleration>
-    <odometry_source>0</odometry_source>
+    <odometry_source>1</odometry_source>
     <publish_odom>true</publish_odom>
     <publish_odom_tf>false</publish_odom_tf>
     <publish_wheel_tf>true</publish_wheel_tf>
     <odometry_frame>odom</odometry_frame>
     <robot_base_frame>base_footprint</robot_base_frame>
   </plugin>
+</gazebo>
+
+<gazebo reference="fork_left_link_1">
+  <mu1>1.0</mu1>
+  <mu2>1.0</mu2>
+  <kp>100000.0</kp>
+  <kd>100.0</kd>
+</gazebo>
+
+<gazebo reference="fork_right_link_1">
+  <mu1>1.0</mu1>
+  <mu2>1.0</mu2>
+  <kp>100000.0</kp>
+  <kd>100.0</kd>
 </gazebo>
 
 </robot>

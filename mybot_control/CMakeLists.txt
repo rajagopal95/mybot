@@ -7,6 +7,8 @@ install(PROGRAMS
   scripts/collect_clicked_points.py
   scripts/navigate_points.py
   scripts/reverse_to_apriltag.py
+  scripts/pallet_dock.py
+  scripts/add_fork_collision.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

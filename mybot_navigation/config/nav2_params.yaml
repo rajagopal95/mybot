@@ -20,11 +20,11 @@ amcl:
     use_sim_time: true
     # Higher alphas = less trust in wheel odom (forklift slips / bad in-place
     # spins were dragging AMCL into the wrong warehouse aisle).
-    alpha1: 0.2
-    alpha2: 0.2
-    alpha3: 0.2
-    alpha4: 0.2
-    alpha5: 0.2
+    alpha1: 0.05
+    alpha2: 0.05
+    alpha3: 0.05
+    alpha4: 0.05
+    alpha5: 0.05
     base_frame_id: "base_footprint"
     beam_skip_distance: 0.5
     beam_skip_error_threshold: 0.9
@@ -45,7 +45,7 @@ amcl:
     # Gentle recovery only. recovery_alpha_fast=0.1 caused mid-run map
     # teleports (1.3,1.3)→(-1.9,-4.8). Slow recovery still helps after TF stalls.
     recovery_alpha_fast: 0.0
-    recovery_alpha_slow: 0.001
+    recovery_alpha_slow: 0.0
     resample_interval: 1
     robot_model_type: "nav2_amcl::DifferentialMotionModel"
     save_pose_rate: 0.5
@@ -168,7 +168,7 @@ controller_server:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.15
-      yaw_goal_tolerance: 0.10
+      yaw_goal_tolerance: 3.14
     # ---------------- RPP (primary FollowPath) ----------------
     FollowPath:
       plugin: "nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController"

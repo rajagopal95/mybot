@@ -87,6 +87,8 @@ class ClickedPointCollector(Node):
             used = [int(m.group(1)) for key in points
                     if (m := re.fullmatch(r'sub_point_(\d+)', key))]
             point_name = f'sub_point_{max(used, default=0) + 1}'
+        # A re-collected name moves to the end, so file order is collection order.
+        points.pop(point_name, None)
         points[point_name] = point
         self.yaml_file.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.yaml_file.with_suffix(self.yaml_file.suffix + '.tmp')

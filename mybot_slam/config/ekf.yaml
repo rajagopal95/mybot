@@ -19,12 +19,13 @@ ekf_filter_node:
     odom0: /odom
 
     odom0_config: [
-      false, false, false,   # x, y, z
-      false, false, false,   # roll, pitch, yaw
-      true,  true,  false,   # vx, vy (always 0 for diff drive = no-sideslip constraint), vz
-      false, false, true,    # roll rate, pitch rate, vyaw
+      true,  true,  false,   # x, y, z
+      false, false, true,    # roll, pitch, yaw
+      false, false, false,   # vx, vy, vz (sign is wrong with odometry_source 1)
+      false, false, false,   # vroll, vpitch, vyaw
       false, false, false    # ax, ay, az
     ]
+    odom0_differential: true
 
     odom0_queue_size: 10
 

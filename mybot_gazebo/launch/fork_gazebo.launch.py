@@ -248,7 +248,7 @@ def generate_launch_description():
             "stale_after": 0.5,
             "stop_on_stale": False,
             "min_scale": 0.08,
-            "pivot_assist": True,
+            "pivot_assist": False,
             "pivot_w_min": 0.05,
             "pivot_v_eps": 0.02,
             "pivot_creep": 0.0,
